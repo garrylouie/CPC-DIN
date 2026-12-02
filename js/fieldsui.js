@@ -1,4 +1,4 @@
-// "Fields" editor for any table: add a field, hide or show a built-in one, delete an added one.
+// "Fields" editor for any table: add, rename, reorder, hide/show, choose list columns, change type, delete.
 import { SCHEMA } from "./schema.js";
 import * as DB from "./db.js";
 import { h, btn, toast, sheet, confirmBox } from "./ui.js";
@@ -6,10 +6,31 @@ import { S } from "./fields.js";
 
 const TYPES = [["text", "Text"], ["num", "Number (decimals)"], ["int", "Whole number"], ["date", "Date"], ["bool", "Yes / No"], ["sel", "Choice list"]];
 const slug = (s) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30);
+/** save a new field order (and the list columns) for table t */
+export async function saveLayout(t, order, cols) {
+  const defs = DB.live("field_def").filter((d) => d.tbl === t);
+  for (const [key, list] of [["__order", order], ["__cols", cols]]) {
+    if (!list) continue;
+    const d = defs.find((x) => x.key === key), p = { label: key, hidden: false, opts: list.join(",") };
+    await DB.save("field_def", d ? p : { tbl: t, key, ...p }, d || null);
+  }
+}
 export function fieldsSheet(t, onChange) {
   const body = h("div", {}), defs = () => DB.live("field_def").filter((d) => d.tbl === t);
+  const done = () => { onChange?.(); draw(); };
+  const patch = async (key, p) => { const d = defs().find((x) => x.key === key); await DB.save("field_def", d ? p : { tbl: t, key, ...p }, d || null); done(); };
+  const setMeta = (key, list) => patch(key, { label: key, hidden: false, opts: list.join(",") });
+  const move = async (n, dir) => {
+    const ns = S(t).fields.map((f) => f.n), i = ns.indexOf(n), j = i + dir; if (j < 0 || j >= ns.length) return;
+    [ns[i], ns[j]] = [ns[j], ns[i]]; await setMeta("__order", ns);
+  };
+  const toggleCol = async (n) => { const s = S(t), cur = s.cols.includes(n) ? s.cols.filter((c) => c !== n) : [...s.cols, n]; if (!cur.length) return toast("Keep at least one list column", true); await setMeta("__cols", s.fields.map((f) => f.n).filter((x) => cur.includes(x))); };
+  const rename = (f) => { const inp = h("input", { type: "text", class: "search", value: f.l });
+    sheet("Rename field", h("div", { class: "form" }, inp), [{ label: "Cancel", onclick: (c) => c() }, { label: "Save", cls: "primary", onclick: async (c) => { const v = inp.value.trim(); if (!v) return toast("Type a name", true); c(); await (f.custom ? DB.save("field_def", { label: v }, DB.get("field_def", f.defId)).then(done) : patch(f.n, { label: v, hidden: false })); } }]); };
+  const retype = (f) => { const ty = h("select", {}, TYPES.map(([v, l]) => h("option", { value: v, selected: v === f.t }, l))), op = h("input", { type: "text", class: "search", value: (f.opts || []).join(", "), placeholder: "Choices, separated by commas" });
+    sheet("Change field type", h("div", { class: "form" }, h("p", { class: "muted" }, "Values already entered are kept as they are."), ty, op), [{ label: "Cancel", onclick: (c) => c() }, { label: "Save", cls: "primary", onclick: async (c) => { const o = op.value.split(",").map((x) => x.trim()).filter(Boolean); if (ty.value === "sel" && o.length < 2) return toast("Give at least two choices", true); c(); await DB.save("field_def", { type: ty.value, opts: ty.value === "sel" ? o.join(", ") : null }, DB.get("field_def", f.defId)); done(); } }]); };
   const draw = () => {
-    const s = S(t), hid = defs().filter((d) => d.hidden && !d.type);
+    const s = S(t), hid = defs().filter((d) => d.hidden && !d.type && !d.key.startsWith("__"));
     const nm = h("input", { type: "text", placeholder: "Field name, e.g. Operator licence", class: "search" }), ty = h("select", {}, TYPES.map(([v, l]) => h("option", { value: v }, l)));
     const op = h("input", { type: "text", placeholder: "Choices, separated by commas", class: "search", style: "display:none" });
     ty.addEventListener("change", () => { op.style.display = ty.value === "sel" ? "" : "none"; });
@@ -19,13 +40,20 @@ export function fieldsSheet(t, onChange) {
       const opts = op.value.split(",").map((x) => x.trim()).filter(Boolean);
       if (ty.value === "sel" && opts.length < 2) return toast("Give at least two choices, separated by commas", true);
       await DB.save("field_def", { tbl: t, key, label, type: ty.value, opts: ty.value === "sel" ? opts.join(", ") : null, hidden: false });
-      toast("Field added"); onChange?.(); draw();
+      toast("Field added"); done();
     };
-    const row = (f) => h("div", { class: "frow" }, h("span", {}, f.l, f.req ? h("b", { class: "req" }, " *") : "", h("small", { class: "muted" }, "  " + (TYPES.find((x) => x[0] === f.t)?.[1] || f.t === "ref" ? "Link" : f.t === "ts" ? "Date and time" : f.t))),
-      f.custom ? btn("Delete", async () => { if (await confirmBox(`Delete the field "${f.l}"? Values already entered are kept but no longer shown.`, "Delete")) { await DB.softDelete("field_def", DB.get("field_def", f.defId)); onChange?.(); draw(); } }, "danger")
-        : f.req ? h("small", { class: "muted" }, "required") : btn("Hide", async () => { await DB.save("field_def", { tbl: t, key: f.n, hidden: true }); onChange?.(); draw(); }));
+    const tl = (f) => (TYPES.find((x) => x[0] === f.t)?.[1] || (f.t === "ref" ? "Link" : f.t === "ts" ? "Date and time" : f.t));
+    const row = (f, i) => h("div", { class: "frow" },
+      h("span", {}, f.l, f.req ? h("b", { class: "req" }, " *") : "", h("small", { class: "muted" }, "  " + tl(f))),
+      h("span", { class: "facts" },
+        btn("↑", () => move(f.n, -1)), btn("↓", () => move(f.n, 1)),
+        btn(s.cols.includes(f.n) ? "In list ✓" : "In list", () => toggleCol(f.n)),
+        btn("Rename", () => rename(f)),
+        f.custom ? btn("Type", () => retype(f)) : "",
+        f.custom ? btn("Delete", async () => { if (await confirmBox(`Delete the field "${f.l}"? Values already entered are kept but no longer shown.`, "Delete")) { await DB.softDelete("field_def", DB.get("field_def", f.defId)); done(); } }, "danger")
+          : f.req ? h("small", { class: "muted" }, "required") : btn("Hide", () => patch(f.n, { hidden: true }))));
     body.replaceChildren(h("div", { class: "fields" }, s.fields.map(row)),
-      hid.length ? h("div", {}, h("h4", {}, "Hidden"), hid.map((d) => h("div", { class: "frow" }, h("span", {}, SCHEMA[t].fields.find((f) => f.n === d.key)?.l || d.key), btn("Show", async () => { await DB.softDelete("field_def", d); onChange?.(); draw(); })))) : null,
+      hid.length ? h("div", {}, h("h4", {}, "Hidden"), hid.map((d) => h("div", { class: "frow" }, h("span", {}, SCHEMA[t].fields.find((f) => f.n === d.key)?.l || d.key), btn("Show", () => patch(d.key, { hidden: false }))))) : null,
       h("h4", {}, "Add a field"), h("div", { class: "form" }, nm, ty, op, btn("Add field", add, "primary")));
   };
   draw();

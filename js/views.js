@@ -53,7 +53,8 @@ export function production(root) {
 }
 
 const DEPTS = [["Master data", "Core"], ["Shared", "Shared"], ["SMD", "SMD"], ["MPD", "MPD"], ["EMD", "EMD"], ["SCM", "SCM"], ["HRA", "HRA"], ["ENV and MPE", "ENV / MPE"]];
-const inGroup = (g) => Object.keys(SCHEMA).filter((n) => SCHEMA[n].group === g);
+const OFF = new Set(["shift_lineup", "shift_log", "shift_lock"]);   // set aside for now
+const inGroup = (g) => Object.keys(SCHEMA).filter((n) => SCHEMA[n].group === g && !OFF.has(n));
 export function master(root) {
   let g = pref("mgroup", "Master data"); if (!inGroup(g).length) g = "Master data";
   const names = inGroup(g); let t = pref("master", names[0]); if (!names.includes(t)) t = names[0];

@@ -52,3 +52,6 @@ tbody tr { cursor:pointer; } tbody tr:hover { background:#f6f8fc; } tr.dim td { 
 .facts{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}.facts .btn,.facts button{padding:2px 8px;font-size:12px}.frow{flex-wrap:wrap}
 
 .acts{white-space:nowrap}.ed{background:none;border:1px solid var(--line,#ccc);border-radius:6px;padding:2px 8px;margin-right:6px;cursor:pointer}
+th.sortable { cursor:pointer; user-select:none; } th.sortable:hover { color:var(--ink,#18202f); } th.over { background:#e8eefc; }
+th .mv { border:1px solid var(--line); background:#fff; border-radius:5px; padding:0 6px; margin:0 4px; cursor:pointer; font-size:14px; }
+.btn.on { background:#18202f; color:#fff; }
