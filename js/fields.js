@@ -14,7 +14,8 @@ export function S(t) {
   const custom = defs.filter((d) => d.type && !d.hidden).sort((a, b) => String(a.created_at || a.edited_at).localeCompare(String(b.created_at || b.edited_at)))
     .map((d) => ({ n: XP + d.key, t: d.type, l: d.label || d.key, custom: true, defId: d.id, ...(d.type === "sel" ? { opts: String(d.opts || "").split(",").map((x) => x.trim()).filter(Boolean) } : {}) }));
   const toks = (d) => String(d?.flags || "").split(/[ ,]+/).filter(Boolean), ftoks = Object.fromEntries(defs.map((d) => [d.key, toks(d)]));
-  const flag = (f) => { const k = ftoks[f.custom ? f.n.slice(XP.length) : f.n] || [], o = {}; if (k.includes("req")) o.req = true; else if (k.includes("opt")) o.req = false; if (k.includes("lock")) o.lock = true; return o; };
+  const fopts = Object.fromEntries(defs.map((d) => [d.key, d.opts]));
+  const flag = (f) => { const key = f.custom ? f.n.slice(XP.length) : f.n, k = ftoks[key] || [], o = {}; if (f.t === "text" && /^@[a-z0-9_]+\.[a-z0-9_]+$/.test(String(fopts[key] || ""))) o.link = String(fopts[key]).slice(1); if (k.includes("req")) o.req = true; else if (k.includes("opt")) o.req = false; if (k.includes("lock")) o.lock = true; return o; };
   let fields = [...base.fields.filter((f) => !hidden.has(f.n)).map((f) => ({ ...f, ...(rename[f.n] ? { l: rename[f.n] } : {}), ...flag(f) })), ...custom.map((f) => ({ ...f, ...flag(f) }))];
   const ord = String(meta("__order")?.opts || "").split(",").filter(Boolean);
   if (ord.length) fields = [...fields].sort((a, b) => { const i = ord.indexOf(a.n), j = ord.indexOf(b.n); return (i < 0 ? 1e3 : i) - (j < 0 ? 1e3 : j); });
@@ -30,3 +31,11 @@ export function S(t) {
 }
 export const extraOf = (r) => Object.fromEntries(Object.entries(r).filter(([k, v]) => k.startsWith(XP) && v !== undefined));
 export const unpack = (r) => { const { extra, ...rest } = r; return extra && typeof extra === "object" ? { ...rest, ...extra } : rest; };
+
+/** the values another table's field currently holds: the drop-down list of a linked field (plus the value already saved, if it has since gone) */
+export function linkValues(link, current) {
+  const [tt, fn] = String(link).split("."), seen = new Set();
+  for (const r of DB.live(tt)) { const v = r[fn]; if (v != null && v !== "" && r.active !== false && typeof v !== "object") seen.add(String(v)); }
+  if (current != null && current !== "") seen.add(String(current));
+  return [...seen].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+}

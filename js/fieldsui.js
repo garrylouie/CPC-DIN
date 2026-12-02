@@ -3,6 +3,7 @@ import { SCHEMA } from "./schema.js";
 import * as DB from "./db.js";
 import { h, btn, toast, sheet, confirmBox } from "./ui.js";
 import { S } from "./fields.js";
+import { S as SC } from "./fields.js";
 import * as Auth from "./auth.js";
 
 const TYPES = [["text", "Text"], ["num", "Number (decimals)"], ["int", "Whole number"], ["date", "Date"], ["bool", "Yes / No"], ["sel", "Choice list"]];
@@ -31,6 +32,19 @@ export function fieldsSheet(t, onChange) {
   const retype = (f) => { const ty = h("select", {}, TYPES.map(([v, l]) => h("option", { value: v, selected: v === f.t }, l))), op = h("input", { type: "text", class: "search", value: (f.opts || []).join(", "), placeholder: "Choices, separated by commas" });
     sheet("Change field type", h("div", { class: "form" }, h("p", { class: "muted" }, "Values already entered are kept as they are."), ty, op), [{ label: "Cancel", onclick: (c) => c() }, { label: "Save", cls: "primary", onclick: async (c) => { const o = op.value.split(",").map((x) => x.trim()).filter(Boolean); if (ty.value === "sel" && o.length < 2) return toast("Give at least two choices", true); c(); await DB.save("field_def", { type: ty.value, opts: ty.value === "sel" ? o.join(", ") : null }, DB.get("field_def", f.defId)); done(); } }]); };
   const admin = () => Auth.role() === "admin";
+  const linkTables = () => Object.keys(SCHEMA).filter((n) => n !== "field_def" && !(/^user_table_/.test(n) && !SC(n).claimed));
+  const linkFields = (tt) => SC(tt).fields.filter((f) => !["ref", "bool", "ts"].includes(f.t));
+  const setLink = (f) => {
+    const [ct, cf] = String(f.link || "").split("."), tsel = h("select", {}, linkTables().map((n) => h("option", { value: n, selected: n === ct }, SC(n).title)));
+    const fsel = h("select", {}), fill = () => fsel.replaceChildren(...linkFields(tsel.value).map((x) => h("option", { value: x.n, selected: x.n === cf }, x.l)));
+    tsel.addEventListener("change", fill); fill();
+    const put = async (opts, c) => { c(); if (f.custom) await DB.save("field_def", { opts }, DB.get("field_def", f.defId)); else await DB.save("field_def", { opts, hidden: false }, defs().find((d) => d.key === f.n) || null).catch(() => {}); done(); };
+    const save = async (c) => { if (!fsel.value) return toast("Choose a field", true); if (tsel.value === t && fsel.value === f.n) return toast("A field cannot list its own values", true); const opts = `@${tsel.value}.${fsel.value}`;
+      if (f.custom) return put(opts, c); c(); await patch(f.n, { opts, hidden: false }); };
+    sheet(`Drop-down list · ${f.l}`, h("div", { class: "form" }, h("p", { class: "muted" }, "The choices in this field come from the values of a field in another table. They update as that table changes."),
+      h("label", { class: "fld" }, h("span", {}, "Table"), tsel), h("label", { class: "fld" }, h("span", {}, "Field"), fsel)),
+      [{ label: "Cancel", onclick: (c) => c() }, f.link ? { label: "Remove link", onclick: async (c) => { c(); if (f.custom) await DB.save("field_def", { opts: null }, DB.get("field_def", f.defId)); else await patch(f.n, { opts: null, hidden: false }); done(); } } : null, { label: "Save", cls: "primary", onclick: save }].filter(Boolean));
+  };
   const flagsOf = (f) => String((defs().find((d) => d.key === (f.custom ? f.n.slice(2) : f.n)) || {}).flags || "").split(/[ ,]+/).filter(Boolean);
   const setFlag = (f, tok) => { const k = f.custom ? f.n.slice(2) : f.n, cur = flagsOf(f), has = cur.includes(tok);
     let next = cur.filter((x) => x !== tok); if (!has) next.push(tok); if (tok === "req" || tok === "opt") next = next.filter((x) => x !== (tok === "req" ? "opt" : "req"));
@@ -50,12 +64,13 @@ export function fieldsSheet(t, onChange) {
     };
     const tl = (f) => (TYPES.find((x) => x[0] === f.t)?.[1] || (f.t === "ref" ? "Link" : f.t === "ts" ? "Date and time" : f.t));
     const row = (f, i) => h("div", { class: "frow" },
-      h("span", {}, f.l, f.req ? h("b", { class: "req" }, " *") : "", h("small", { class: "muted" }, "  " + tl(f))),
+      h("span", {}, f.l, f.req ? h("b", { class: "req" }, " *") : "", h("small", { class: "muted" }, "  " + tl(f) + (f.link ? " → " + (SC(f.link.split(".")[0]).title) + " / " + (SC(f.link.split(".")[0]).fields.find((x) => x.n === f.link.split(".")[1])?.l || f.link.split(".")[1]) : ""))),
       h("span", { class: "facts" },
         btn("↑", () => move(f.n, -1)), btn("↓", () => move(f.n, 1)),
         btn(s.cols.includes(f.n) ? "In list ✓" : "In list", () => toggleCol(f.n)),
         btn("Rename", () => rename(f)),
         f.custom ? btn("Type", () => retype(f)) : "",
+        admin() && f.t === "text" ? btn(f.link ? "Linked ✓" : "Link list", () => setLink(f)) : "",
         admin() ? btn(f.req ? "Required ✓" : "Required", () => setFlag(f, f.req ? "opt" : "req")) : "",
         admin() ? btn(f.lock ? "Locked ✓" : "Lock", () => setFlag(f, "lock")) : "",
         f.custom ? btn("Delete", async () => { if (await confirmBox(`Delete the field "${f.l}"? Values already entered are kept but no longer shown.`, "Delete")) { await DB.softDelete("field_def", DB.get("field_def", f.defId)); done(); } }, "danger")

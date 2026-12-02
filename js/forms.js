@@ -1,5 +1,5 @@
 // Entry forms generated from the schema: one form for every table, with the same checks as import.
-import { S as SC } from "./fields.js";
+import { S as SC, linkValues } from "./fields.js";
 import * as DB from "./db.js";
 import { h, sheet, toast, btn } from "./ui.js";
 import { cap, isNum } from "./util.js";
@@ -23,7 +23,10 @@ export const show = (t, f, row) => {            // a value as the person reads i
 function control(f, val) {
   let el, get;
   if (f.t === "bool") { el = h("input", { type: "checkbox", checked: val ?? f.d ?? false }); get = () => el.checked; }
-  else if (f.t === "sel" || f.t === "ref") {
+  else if (f.link) {
+    el = h("select", {}, h("option", { value: "" }, "—"), linkValues(f.link, val).map((v) => h("option", { value: v, selected: v === String(val ?? "") }, v)));
+    get = () => el.value || null;
+  } else if (f.t === "sel" || f.t === "ref") {
     const opts = f.t === "sel" ? f.opts.map((o) => [o, cap(o)]) : refRows(f, val).map((r) => [r.id, labelOf(f.ref, r)]);
     el = h("select", {}, h("option", { value: "" }, f.req && f.t === "sel" ? "Choose…" : "—"), opts.map(([v, l]) => h("option", { value: v, selected: v === val }, l)));
     get = () => el.value || null;
