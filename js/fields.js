@@ -8,12 +8,19 @@ DB.subscribe((t) => { if (t === "field_def") memo = new Map(); });
 export function S(t) {
   const base = SCHEMA[t]; if (!base || t === "field_def") return base;
   if (memo.has(t)) return memo.get(t);
-  const defs = DB.live("field_def").filter((d) => d.tbl === t);
+  const all = DB.live("field_def").filter((d) => d.tbl === t), meta = (k) => all.find((d) => d.key === k), defs = all.filter((d) => !d.key.startsWith("__"));
   const hidden = new Set(defs.filter((d) => d.hidden && !d.type).map((d) => d.key));
+  const rename = Object.fromEntries(defs.filter((d) => !d.type && d.label).map((d) => [d.key, d.label]));
   const custom = defs.filter((d) => d.type && !d.hidden).sort((a, b) => String(a.created_at || a.edited_at).localeCompare(String(b.created_at || b.edited_at)))
     .map((d) => ({ n: XP + d.key, t: d.type, l: d.label || d.key, custom: true, defId: d.id, ...(d.type === "sel" ? { opts: String(d.opts || "").split(",").map((x) => x.trim()).filter(Boolean) } : {}) }));
-  const fields = [...base.fields.filter((f) => f.req || !hidden.has(f.n)), ...custom];
-  const out = { ...base, fields, cols: [...base.cols.filter((c) => fields.some((f) => f.n === c)), ...custom.slice(0, 2).map((f) => f.n)], hiddenKeys: hidden };
+  let fields = [...base.fields.filter((f) => f.req || !hidden.has(f.n)).map((f) => (rename[f.n] ? { ...f, l: rename[f.n] } : f)), ...custom];
+  const ord = String(meta("__order")?.opts || "").split(",").filter(Boolean);
+  if (ord.length) fields = [...fields].sort((a, b) => { const i = ord.indexOf(a.n), j = ord.indexOf(b.n); return (i < 0 ? 1e3 : i) - (j < 0 ? 1e3 : j); });
+  const cs = String(meta("__cols")?.opts || "").split(",").filter(Boolean);
+  let cols = cs.length ? cs.filter((c) => fields.some((f) => f.n === c)) : [...base.cols.filter((c) => fields.some((f) => f.n === c)), ...custom.slice(0, 2).map((f) => f.n)];
+  const pos = (n) => fields.findIndex((f) => f.n === n);
+  if (ord.length) cols.sort((a, b) => pos(a) - pos(b));      // list columns follow the field order
+  const out = { ...base, ordered: ord.length > 0, fields, cols, colsSet: cs.length > 0, hiddenKeys: hidden };
   memo.set(t, out); return out;
 }
 export const extraOf = (r) => Object.fromEntries(Object.entries(r).filter(([k, v]) => k.startsWith(XP) && v !== undefined));
