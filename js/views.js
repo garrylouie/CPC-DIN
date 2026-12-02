@@ -37,7 +37,7 @@ export function tickets(root) {
     const rs = rows(), live = rs.filter((r) => r.ticket_state !== "void"), g = gaps(rs);
     sum.replaceChildren(h("b", {}, `${live.length} ticket(s)`), ` · ${n0(live.reduce((s, r) => s + (+r.wmt || 0), 0))} WMT`, rs.length - live.length ? ` · ${rs.length - live.length} void` : "",
       g.length ? h("span", { class: "badtxt" }, ` · missing no. ${g.slice(0, 12).join(", ")}${g.length > 12 ? "…" : ""}`) : "");
-    box.replaceChildren(listView("trip_ticket", { rows, sort: (a, b) => a.ticket_no - b.ticket_no, canDelete: false, defaults, next: true, imp: { skip: [], rows: [], note: "Ticket numbers must be unique. Truck and loader are matched by unit number." },
+    box.replaceChildren(listView("trip_ticket", { rows, sort: (a, b) => a.ticket_no - b.ticket_no, defaults, next: true, imp: { skip: [], rows: [], note: "Ticket numbers must be unique. Truck and loader are matched by unit number." },
       form: { keep: ["prod_date", "shift", "material", "block_id", "dest_pile_id", "dest_dump_id", "loader_id"], afterNext: (cs) => { cs.ticket_no.set((last()?.ticket_no || 0) + 1); setPref("material", cs.material.get() || "ore"); setPref("block", cs.block_id.get() || ""); } },
       onDraw: () => {} }));
   };

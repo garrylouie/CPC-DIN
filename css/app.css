@@ -49,3 +49,6 @@ tbody tr { cursor:pointer; } tbody tr:hover { background:#f6f8fc; } tr.dim td { 
 .tabs.sub{margin-top:-4px}.tabs.sub button{font-size:.85em;opacity:.9}
 .frow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line,#ddd)}
 .fields{max-height:40vh;overflow:auto;margin-bottom:8px}
+.facts{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}.facts .btn,.facts button{padding:2px 8px;font-size:12px}.frow{flex-wrap:wrap}
+
+.acts{white-space:nowrap}.ed{background:none;border:1px solid var(--line,#ccc);border-radius:6px;padding:2px 8px;margin-right:6px;cursor:pointer}
