@@ -72,7 +72,7 @@ export const SCHEMA = {
    "ore_class",
    "active"
   ],
-  "group": "Master data",
+  "group": "MPD",
   "where": null,
   "order": null
  },
@@ -152,7 +152,7 @@ export const SCHEMA = {
    "location",
    "active"
   ],
-  "group": "Master data",
+  "group": "EMD",
   "where": null,
   "order": null
  },
@@ -193,7 +193,7 @@ export const SCHEMA = {
    "kind",
    "active"
   ],
-  "group": "Master data",
+  "group": "MPD",
   "where": null,
   "order": null
  },
@@ -255,7 +255,7 @@ export const SCHEMA = {
    "state",
    "active"
   ],
-  "group": "Master data",
+  "group": "MPD",
   "where": null,
   "order": null
  },
@@ -311,7 +311,7 @@ export const SCHEMA = {
    "bcm",
    "active"
   ],
-  "group": "Master data",
+  "group": "MPD",
   "where": null,
   "order": null
  },
