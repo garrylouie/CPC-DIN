@@ -1,0 +1,39 @@
+// Email + password sign-in against Supabase Auth. The session lives in localStorage; the app still opens offline with an old session.
+import { SUPABASE_URL as URL, SUPABASE_KEY as KEY } from "./config.js";
+const SK = "cpcdin_session", RK = "cpcdin_role";
+export const session = () => { try { return JSON.parse(localStorage.getItem(SK) || "null"); } catch { return null; } };
+export const role = () => localStorage.getItem(RK) || null;
+const H = { apikey: KEY, "Content-Type": "application/json" };
+async function call(path, body) {
+  let r; try { r = await fetch(`${URL}/auth/v1/${path}`, { method: "POST", headers: H, body: JSON.stringify(body) }); } catch { throw new Error("No connection. Sign-in needs internet the first time."); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error_description || j.msg || j.message || "Sign-in failed");
+  return j;
+}
+function keep(j) {
+  const s = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600), user: { id: j.user?.id, email: j.user?.email } };
+  localStorage.setItem(SK, JSON.stringify(s)); return s;
+}
+export async function signIn(email, password) { return keep(await call("token?grant_type=password", { email, password })); }
+export async function signUp(email, password) {
+  const j = await call("signup", { email, password });
+  if (!j.access_token) throw new Error("Account created. Confirm it from the email Supabase sent, then sign in.");
+  return keep(j);
+}
+let refreshing = null;
+export async function token() {
+  const s = session(); if (!s) throw new Error("Not signed in");
+  if (s.expires_at - Date.now() / 1000 > 60) return s.access_token;
+  refreshing = refreshing || call("token?grant_type=refresh_token", { refresh_token: s.refresh_token }).then(keep).finally(() => (refreshing = null));
+  return (await refreshing).access_token;
+}
+export function signOut() { localStorage.removeItem(SK); localStorage.removeItem(RK); }
+/** the person's role on the server, or null when they are not a member. The very first person to sign in becomes the admin. */
+export async function membership() {
+  const tok = await token(); const h = { ...H, Authorization: `Bearer ${tok}` };
+  const get = async () => { const r = await fetch(`${URL}/rest/v1/app_user?select=role`, { headers: h }); if (!r.ok) throw new Error("Could not check access"); return (await r.json())[0]?.role || null; };
+  let rl = await get();
+  if (!rl) { await fetch(`${URL}/rest/v1/rpc/claim_admin`, { method: "POST", headers: h, body: "{}" }); rl = await get(); }
+  if (rl) localStorage.setItem(RK, rl); else localStorage.removeItem(RK);
+  return rl;
+}
