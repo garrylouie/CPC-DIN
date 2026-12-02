@@ -24,7 +24,7 @@ export function fieldsSheet(t, onChange) {
     const ns = S(t).fields.map((f) => f.n), i = ns.indexOf(n), j = i + dir; if (j < 0 || j >= ns.length) return;
     [ns[i], ns[j]] = [ns[j], ns[i]]; await setMeta("__order", ns);
   };
-  const toggleCol = async (n) => { const s = S(t), cur = s.cols.includes(n) ? s.cols.filter((c) => c !== n) : [...s.cols, n]; if (!cur.length) return toast("Keep at least one list column", true); await setMeta("__cols", s.fields.map((f) => f.n).filter((x) => cur.includes(x))); };
+  const toggleCol = async (n) => { const s = S(t), cur = s.cols.includes(n) ? s.cols.filter((c) => c !== n) : [...s.cols, n]; if (!cur.length) return toast("Keep at least one list column", true); const all = s.fields.map((f) => f.n); await saveLayout(t, all, all.filter((x) => cur.includes(x))); done(); };
   const rename = (f) => { const inp = h("input", { type: "text", class: "search", value: f.l });
     sheet("Rename field", h("div", { class: "form" }, inp), [{ label: "Cancel", onclick: (c) => c() }, { label: "Save", cls: "primary", onclick: async (c) => { const v = inp.value.trim(); if (!v) return toast("Type a name", true); c(); await (f.custom ? DB.save("field_def", { label: v }, DB.get("field_def", f.defId)).then(done) : patch(f.n, { label: v, hidden: false })); } }]); };
   const retype = (f) => { const ty = h("select", {}, TYPES.map(([v, l]) => h("option", { value: v, selected: v === f.t }, l))), op = h("input", { type: "text", class: "search", value: (f.opts || []).join(", "), placeholder: "Choices, separated by commas" });

@@ -17,7 +17,9 @@ export function S(t) {
   const ord = String(meta("__order")?.opts || "").split(",").filter(Boolean);
   if (ord.length) fields = [...fields].sort((a, b) => { const i = ord.indexOf(a.n), j = ord.indexOf(b.n); return (i < 0 ? 1e3 : i) - (j < 0 ? 1e3 : j); });
   const cs = String(meta("__cols")?.opts || "").split(",").filter(Boolean);
-  let cols = cs.length ? cs.filter((c) => fields.some((f) => f.n === c)) : [...base.cols.filter((c) => fields.some((f) => f.n === c)), ...custom.slice(0, 2).map((f) => f.n)];
+  // a field added after the layout was saved is not in either list yet: show it in the list
+  const fresh = custom.filter((f) => !ord.includes(f.n) && !cs.includes(f.n)).map((f) => f.n);
+  let cols = cs.length ? [...cs.filter((c) => fields.some((f) => f.n === c)), ...fresh] : [...base.cols.filter((c) => fields.some((f) => f.n === c)), ...custom.map((f) => f.n)];
   const pos = (n) => fields.findIndex((f) => f.n === n);
   if (ord.length) cols.sort((a, b) => pos(a) - pos(b));      // list columns follow the field order
   const out = { ...base, ordered: ord.length > 0, fields, cols, colsSet: cs.length > 0, hiddenKeys: hidden };
