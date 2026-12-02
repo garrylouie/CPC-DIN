@@ -4,6 +4,7 @@ import * as DB from "./db.js";
 import { h, sheet, toast, btn } from "./ui.js";
 import { cap, isNum } from "./util.js";
 import { derive, check, labelOf } from "./rules.js";
+import * as Auth from "./auth.js";
 
 export function refRows(f, current) {
   const w = f.where || {};
@@ -39,7 +40,8 @@ export function formSheet(t, row, opts = {}) {
   const cs = {}, msgs = {}, wrap = {};
   const body = h("div", { class: "form" }, S.fields.filter((f) => !(opts.hide || []).includes(f.n)).map((f) => {
     const c = cs[f.n] = control(f, base[f.n]); const m = msgs[f.n] = h("div", { class: "err" });
-    return wrap[f.n] = h("label", { class: "fld" + (f.t === "bool" ? " chk" : "") }, h("span", {}, f.l, f.req ? h("b", { class: "req" }, " *") : ""), c.el, m);
+    const locked = f.lock && row?.id && Auth.role() !== "admin"; if (locked) c.el.disabled = true;
+    return wrap[f.n] = h("label", { class: "fld" + (f.t === "bool" ? " chk" : "") }, h("span", {}, f.l, f.req ? h("b", { class: "req" }, " *") : "", f.lock ? h("small", { class: "muted", title: "Locked once saved" }, " 🔒") : ""), c.el, m);
   }));
   const collect = () => { const v = { ...base }; for (const [k, c] of Object.entries(cs)) v[k] = c.get(); return v; };
   const fill = () => {                      // work out what can be worked out, never over a typed value

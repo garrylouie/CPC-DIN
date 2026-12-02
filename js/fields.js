@@ -13,7 +13,9 @@ export function S(t) {
   const rename = Object.fromEntries(defs.filter((d) => !d.type && d.label).map((d) => [d.key, d.label]));
   const custom = defs.filter((d) => d.type && !d.hidden).sort((a, b) => String(a.created_at || a.edited_at).localeCompare(String(b.created_at || b.edited_at)))
     .map((d) => ({ n: XP + d.key, t: d.type, l: d.label || d.key, custom: true, defId: d.id, ...(d.type === "sel" ? { opts: String(d.opts || "").split(",").map((x) => x.trim()).filter(Boolean) } : {}) }));
-  let fields = [...base.fields.filter((f) => f.req || !hidden.has(f.n)).map((f) => (rename[f.n] ? { ...f, l: rename[f.n] } : f)), ...custom];
+  const toks = (d) => String(d?.flags || "").split(/[ ,]+/).filter(Boolean), ftoks = Object.fromEntries(defs.map((d) => [d.key, toks(d)]));
+  const flag = (f) => { const k = ftoks[f.custom ? f.n.slice(XP.length) : f.n] || [], o = {}; if (k.includes("req")) o.req = true; else if (k.includes("opt")) o.req = false; if (k.includes("lock")) o.lock = true; return o; };
+  let fields = [...base.fields.filter((f) => !hidden.has(f.n)).map((f) => ({ ...f, ...(rename[f.n] ? { l: rename[f.n] } : {}), ...flag(f) })), ...custom.map((f) => ({ ...f, ...flag(f) }))];
   const ord = String(meta("__order")?.opts || "").split(",").filter(Boolean);
   if (ord.length) fields = [...fields].sort((a, b) => { const i = ord.indexOf(a.n), j = ord.indexOf(b.n); return (i < 0 ? 1e3 : i) - (j < 0 ? 1e3 : j); });
   const cs = String(meta("__cols")?.opts || "").split(",").filter(Boolean);

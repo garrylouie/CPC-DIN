@@ -3842,6 +3842,11 @@ export const SCHEMA = {
     "t": "bool",
     "l": "Hidden",
     "d": false
+   },
+   {
+    "n": "flags",
+    "t": "text",
+    "l": "Flags (req, opt, lock)"
    }
   ],
   "label": "label",
