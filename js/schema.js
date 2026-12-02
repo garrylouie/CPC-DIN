@@ -676,9 +676,20 @@ export const SCHEMA = {
     "l": "Default factor"
    },
    {
+    "n": "is_deduction",
+    "t": "bool",
+    "l": "Is deduction"
+   },
+   {
     "n": "sort_order",
     "t": "int",
     "l": "Sort order"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
    }
   ],
   "label": "name",
@@ -687,7 +698,8 @@ export const SCHEMA = {
    "code",
    "name",
    "default_factor",
-   "sort_order"
+   "sort_order",
+   "active"
   ],
   "group": "SMD",
   "where": null,
@@ -731,6 +743,12 @@ export const SCHEMA = {
     "n": "remarks",
     "t": "text",
     "l": "Remarks"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
    }
   ],
   "label": "name",
@@ -741,7 +759,8 @@ export const SCHEMA = {
    "lat_deg",
    "lon_deg",
    "depth_m",
-   "distance_nm"
+   "distance_nm",
+   "active"
   ],
   "group": "SMD",
   "where": null,
@@ -790,6 +809,12 @@ export const SCHEMA = {
     "n": "idx_travel_back_h",
     "t": "num",
     "l": "Idx travel back h"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
    }
   ],
   "label": "name",
@@ -800,7 +825,8 @@ export const SCHEMA = {
    "owner",
    "capacity_mt",
    "idx_loading_h",
-   "idx_travel_out_h"
+   "idx_travel_out_h",
+   "active"
   ],
   "group": "SMD",
   "where": null,
@@ -814,12 +840,19 @@ export const SCHEMA = {
     "t": "text",
     "l": "Name",
     "req": true
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
    }
   ],
   "label": "name",
   "uniq": [],
   "cols": [
-   "name"
+   "name",
+   "active"
   ],
   "group": "SMD",
   "where": null,
@@ -848,6 +881,12 @@ export const SCHEMA = {
     "n": "employer",
     "t": "text",
     "l": "Employer"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
    }
   ],
   "label": "full_name",
@@ -856,7 +895,8 @@ export const SCHEMA = {
    "full_name",
    "position",
    "grp",
-   "employer"
+   "employer",
+   "active"
   ],
   "group": "Shared",
   "where": null,
@@ -990,6 +1030,12 @@ export const SCHEMA = {
     "n": "accept_remarks",
     "t": "text",
     "l": "Accept remarks"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
    }
   ],
   "label": "name",
@@ -1000,7 +1046,8 @@ export const SCHEMA = {
    "vessel_type",
    "flag",
    "year_built",
-   "class_society"
+   "class_society",
+   "active"
   ],
   "group": "SMD",
   "where": null,
@@ -1741,6 +1788,12 @@ export const SCHEMA = {
     "n": "sort_order",
     "t": "int",
     "l": "Sort order"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
    }
   ],
   "label": "name",
@@ -1749,7 +1802,8 @@ export const SCHEMA = {
    "code",
    "name",
    "division",
-   "sort_order"
+   "sort_order",
+   "active"
   ],
   "group": "Shared",
   "where": null,
@@ -1783,6 +1837,12 @@ export const SCHEMA = {
     "n": "remarks",
     "t": "text",
     "l": "Remarks"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
    },
    {
     "n": "contractor_type",
@@ -1833,7 +1893,8 @@ export const SCHEMA = {
    "phone",
    "contract_no",
    "contractor_type",
-   "licence_no"
+   "licence_no",
+   "active"
   ],
   "group": "Shared",
   "where": null,
