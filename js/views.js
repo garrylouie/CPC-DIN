@@ -3,7 +3,7 @@ import { SCHEMA } from "./schema.js";
 import * as DB from "./db.js";
 import * as Sync from "./sync.js";
 import * as Auth from "./auth.js";
-import { h, card, btn, chip, toast, sheet } from "./ui.js";
+import { h, card, btn, chip, toast, sheet, confirmBox } from "./ui.js";
 import { listView } from "./list.js";
 import { formSheet, show } from "./forms.js";
 import { importSheet } from "./imp.js";
@@ -54,15 +54,29 @@ export function production(root) {
 
 const DEPTS = [["Master data", "Core"], ["Shared", "Shared"], ["SMD", "SMD"], ["MPD", "MPD"], ["EMD", "EMD"], ["SCM", "SCM"], ["HRA", "HRA"], ["ENV and MPE", "ENV / MPE"]];
 const OFF = new Set(["shift_lineup", "shift_log", "shift_lock"]);   // set aside for now
-const inGroup = (g) => Object.keys(SCHEMA).filter((n) => SCHEMA[n].group === g && !OFF.has(n));
+// A deleted table is only taken out of Master data (a marker row in field_def); the server table itself stays, so it can be restored.
+const removedDef = (t) => DB.live("field_def").find((d) => d.tbl === t && d.key === "__removed");
+const isRemoved = (t) => !!removedDef(t);
+const inGroup = (g) => Object.keys(SCHEMA).filter((n) => SCHEMA[n].group === g && !OFF.has(n) && !isRemoved(n));
+const isAdmin = () => Auth.role() === "admin";
 export function master(root) {
   let g = pref("mgroup", "Master data"); if (!inGroup(g).length) g = "Master data";
   const names = inGroup(g); let t = pref("master", names[0]); if (!names.includes(t)) t = names[0];
   const redraw = () => { root.replaceChildren(); master(root); };
   const gtabs = h("div", { class: "tabs" }, DEPTS.map(([k, l]) => h("button", { class: k === g ? "on" : "", onclick: () => { setPref("mgroup", k); setPref("master", inGroup(k)[0]); redraw(); } }, l)));
   const ttabs = h("div", { class: "tabs sub" }, names.map((m) => h("button", { class: m === t ? "on" : "", onclick: () => { setPref("master", m); redraw(); } }, SCHEMA[m].title)));
-  const imp = { equipment_unit: "Equipment Model links a truck to its WMT and BCM per trip (Truck factors).", truck_factor: "One row per truck model and material. The model must match the Equipment model." }[t];
-  root.append(card("Master data", gtabs, ttabs, listView(t, { imp: { note: imp } })));
+  const imp = !t ? null : { equipment_unit: "Equipment Model links a truck to its WMT and BCM per trip (Truck factors).", truck_factor: "One row per truck model and material. The model must match the Equipment model." }[t];
+  const admin = !isAdmin() ? null : h("div", { class: "row", style: "gap:8px;margin:6px 0;flex-wrap:wrap" },
+    !t ? null : btn("Delete this table", async () => {
+      const n = DB.live(t).length;
+      if (!(await confirmBox(`Delete the table "${SCHEMA[t].title}"${n ? ` and its ${n} row${n > 1 ? "s" : ""}` : ""}? It disappears from Master data. Anything that uses it will show blanks. You can bring the table back later, but not its rows.`, "Delete table"))) return;
+      for (const r of DB.live(t)) await DB.softDelete(t, r);
+      await DB.save("field_def", { tbl: t, key: "__removed", label: "__removed", hidden: true }, removedDef(t) || null);
+      setPref("master", ""); toast("Table deleted"); redraw();
+    }, "danger"),
+    (() => { const gone = Object.keys(SCHEMA).filter((n) => SCHEMA[n].group === g && isRemoved(n));
+      return gone.length ? h("span", { class: "row", style: "gap:6px;align-items:center" }, h("span", { class: "muted" }, "Deleted tables:"), gone.map((n) => btn(`Restore ${SCHEMA[n].title}`, async () => { await DB.softDelete("field_def", removedDef(n)); toast("Table restored"); redraw(); }))) : null; })());
+  root.append(card("Master data", gtabs, ttabs, admin, names.length ? listView(t, { imp: { note: imp } }) : h("p", { class: "muted" }, "No tables in this department.")));
 }
 
 export function more(root, go, signOut) {
