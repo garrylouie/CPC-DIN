@@ -1,5 +1,5 @@
 // Entry forms generated from the schema: one form for every table, with the same checks as import.
-import { SCHEMA } from "./schema.js";
+import { S as SC } from "./fields.js";
 import * as DB from "./db.js";
 import { h, sheet, toast, btn } from "./ui.js";
 import { cap, isNum } from "./util.js";
@@ -35,7 +35,7 @@ function control(f, val) {
 }
 /** opts: { title, defaults, hide, onSaved(row), next: true shows "Save and add next" } */
 export function formSheet(t, row, opts = {}) {
-  const S = SCHEMA[t], base = { ...Object.fromEntries(S.fields.filter((f) => f.d !== undefined).map((f) => [f.n, f.d])), ...(opts.defaults || {}), ...(row || {}) };
+  const S = SC(t), base = { ...Object.fromEntries(S.fields.filter((f) => f.d !== undefined).map((f) => [f.n, f.d])), ...(opts.defaults || {}), ...(row || {}) };
   const cs = {}, msgs = {}, wrap = {};
   const body = h("div", { class: "form" }, S.fields.filter((f) => !(opts.hide || []).includes(f.n)).map((f) => {
     const c = cs[f.n] = control(f, base[f.n]); const m = msgs[f.n] = h("div", { class: "err" });

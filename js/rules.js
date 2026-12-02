@@ -1,5 +1,6 @@
 // Data-entry rules. One set, used by the entry forms and by Excel import, so a row is accepted or refused the same way everywhere.
 import { SCHEMA } from "./schema.js";
+import { S as SC } from "./fields.js";
 import * as DB from "./db.js";
 import { isNum, validDate, validPeriod, today } from "./util.js";
 const empty = (v) => v == null || v === "";
@@ -7,7 +8,7 @@ export const labelOf = (t, row) => (row ? String(row[SCHEMA[t].label] ?? "") : "
 
 export function baseErrors(t, v) {
   const e = {};
-  for (const f of SCHEMA[t].fields) {
+  for (const f of SC(t).fields) {
     const x = v[f.n];
     if (empty(x)) { if (f.req && f.t !== "bool") e[f.n] = "Required"; continue; }
     if (f.t === "num" || f.t === "int") {
@@ -32,8 +33,8 @@ function dup(t, v, self) {
 const sum = (v, ks) => ks.reduce((s, k) => s + (isNum(v[k]) ? +v[k] : 0), 0);
 const CLASSES = ["limonite_wmt", "transition_wmt", "saprolite_wmt", "lowgrade_wmt"];
 const factor = (v) => {
-  const tr = DB.get("equipment_unit", v.truck_id); if (!tr?.truck_class) return null;
-  return DB.live("truck_factor").find((f) => f.active !== false && f.truck_class.toLowerCase() === tr.truck_class.toLowerCase() && f.material === v.material) || null;
+  const tr = DB.get("equipment_unit", v.truck_id); if (!tr?.model) return null;
+  return DB.live("truck_factor").find((f) => f.active !== false && f.truck_class.trim().toLowerCase() === tr.model.trim().toLowerCase() && f.material === v.material) || null;
 };
 
 /** fill what can be worked out, so the encoder keys less */

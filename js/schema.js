@@ -100,15 +100,37 @@ export const SCHEMA = {
     ]
    },
    {
-    "n": "truck_class",
+    "n": "make",
     "t": "text",
-    "l": "Truck class"
+    "l": "Make"
+   },
+   {
+    "n": "model",
+    "t": "text",
+    "l": "Model"
    },
    {
     "n": "rated_payload_t",
     "t": "num",
     "l": "Rated payload (t)",
     "min": 0
+   },
+   {
+    "n": "serial_no",
+    "t": "text",
+    "l": "Serial / chassis"
+   },
+   {
+    "n": "year",
+    "t": "int",
+    "l": "Year",
+    "min": 1950,
+    "max": 2100
+   },
+   {
+    "n": "location",
+    "t": "text",
+    "l": "Location"
    },
    {
     "n": "active",
@@ -124,8 +146,10 @@ export const SCHEMA = {
   "cols": [
    "unit_no",
    "equip_type",
-   "truck_class",
-   "rated_payload_t",
+   "make",
+   "model",
+   "year",
+   "location",
    "active"
   ],
   "group": "Master data",
@@ -241,7 +265,7 @@ export const SCHEMA = {
    {
     "n": "truck_class",
     "t": "text",
-    "l": "Truck class",
+    "l": "Truck model",
     "req": true
    },
    {
@@ -629,6 +653,3147 @@ export const SCHEMA = {
    "ni_pct"
   ],
   "group": "Production",
+  "where": null,
+  "order": null
+ },
+ "activity_category": {
+  "title": "Activity category",
+  "fields": [
+   {
+    "n": "code",
+    "t": "text",
+    "l": "Code"
+   },
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   },
+   {
+    "n": "default_factor",
+    "t": "num",
+    "l": "Default factor"
+   },
+   {
+    "n": "sort_order",
+    "t": "int",
+    "l": "Sort order"
+   }
+  ],
+  "label": "name",
+  "uniq": [],
+  "cols": [
+   "code",
+   "name",
+   "default_factor",
+   "sort_order"
+  ],
+  "group": "SMD",
+  "where": null,
+  "order": null
+ },
+ "anchorage_point": {
+  "title": "Anchorage point",
+  "fields": [
+   {
+    "n": "point_no",
+    "t": "int",
+    "l": "Point no"
+   },
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   },
+   {
+    "n": "lat_deg",
+    "t": "num",
+    "l": "Lat deg"
+   },
+   {
+    "n": "lon_deg",
+    "t": "num",
+    "l": "Lon deg"
+   },
+   {
+    "n": "depth_m",
+    "t": "num",
+    "l": "Depth m"
+   },
+   {
+    "n": "distance_nm",
+    "t": "num",
+    "l": "Distance nm"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "name",
+  "uniq": [],
+  "cols": [
+   "point_no",
+   "name",
+   "lat_deg",
+   "lon_deg",
+   "depth_m",
+   "distance_nm"
+  ],
+  "group": "SMD",
+  "where": null,
+  "order": null
+ },
+ "craft": {
+  "title": "Craft",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   },
+   {
+    "n": "craft_type",
+    "t": "text",
+    "l": "Craft type"
+   },
+   {
+    "n": "owner",
+    "t": "text",
+    "l": "Owner"
+   },
+   {
+    "n": "capacity_mt",
+    "t": "num",
+    "l": "Capacity mt"
+   },
+   {
+    "n": "idx_loading_h",
+    "t": "num",
+    "l": "Idx loading h"
+   },
+   {
+    "n": "idx_travel_out_h",
+    "t": "num",
+    "l": "Idx travel out h"
+   },
+   {
+    "n": "idx_unloading_h",
+    "t": "num",
+    "l": "Idx unloading h"
+   },
+   {
+    "n": "idx_travel_back_h",
+    "t": "num",
+    "l": "Idx travel back h"
+   }
+  ],
+  "label": "name",
+  "uniq": [],
+  "cols": [
+   "name",
+   "craft_type",
+   "owner",
+   "capacity_mt",
+   "idx_loading_h",
+   "idx_travel_out_h"
+  ],
+  "group": "SMD",
+  "where": null,
+  "order": null
+ },
+ "loading_point": {
+  "title": "Loading point",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   }
+  ],
+  "label": "name",
+  "uniq": [],
+  "cols": [
+   "name"
+  ],
+  "group": "SMD",
+  "where": null,
+  "order": null
+ },
+ "personnel": {
+  "title": "Personnel",
+  "fields": [
+   {
+    "n": "full_name",
+    "t": "text",
+    "l": "Full name",
+    "req": true
+   },
+   {
+    "n": "position",
+    "t": "text",
+    "l": "Position"
+   },
+   {
+    "n": "grp",
+    "t": "text",
+    "l": "Grp"
+   },
+   {
+    "n": "employer",
+    "t": "text",
+    "l": "Employer"
+   }
+  ],
+  "label": "full_name",
+  "uniq": [],
+  "cols": [
+   "full_name",
+   "position",
+   "grp",
+   "employer"
+  ],
+  "group": "Shared",
+  "where": null,
+  "order": null
+ },
+ "vessel": {
+  "title": "Vessel",
+  "fields": [
+   {
+    "n": "imo_no",
+    "t": "text",
+    "l": "Imo no"
+   },
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   },
+   {
+    "n": "vessel_type",
+    "t": "text",
+    "l": "Vessel type"
+   },
+   {
+    "n": "flag",
+    "t": "text",
+    "l": "Flag"
+   },
+   {
+    "n": "year_built",
+    "t": "int",
+    "l": "Year built"
+   },
+   {
+    "n": "class_society",
+    "t": "text",
+    "l": "Class society"
+   },
+   {
+    "n": "dwt_mt",
+    "t": "num",
+    "l": "Dwt mt"
+   },
+   {
+    "n": "summer_draft_m",
+    "t": "num",
+    "l": "Summer draft m"
+   },
+   {
+    "n": "tpc_mt",
+    "t": "num",
+    "l": "Tpc mt"
+   },
+   {
+    "n": "grt",
+    "t": "num",
+    "l": "Grt"
+   },
+   {
+    "n": "nrt",
+    "t": "num",
+    "l": "Nrt"
+   },
+   {
+    "n": "loa_m",
+    "t": "num",
+    "l": "Loa m"
+   },
+   {
+    "n": "lbp_m",
+    "t": "num",
+    "l": "Lbp m"
+   },
+   {
+    "n": "beam_m",
+    "t": "num",
+    "l": "Beam m"
+   },
+   {
+    "n": "depth_moulded_m",
+    "t": "num",
+    "l": "Depth moulded m"
+   },
+   {
+    "n": "holds",
+    "t": "int",
+    "l": "Holds"
+   },
+   {
+    "n": "hatches",
+    "t": "int",
+    "l": "Hatches"
+   },
+   {
+    "n": "cranes_no",
+    "t": "int",
+    "l": "Cranes no"
+   },
+   {
+    "n": "crane_swl_t",
+    "t": "num",
+    "l": "Crane swl t"
+   },
+   {
+    "n": "grabs_no",
+    "t": "int",
+    "l": "Grabs no"
+   },
+   {
+    "n": "grab_cbm",
+    "t": "num",
+    "l": "Grab cbm"
+   },
+   {
+    "n": "grab_type",
+    "t": "text",
+    "l": "Grab type"
+   },
+   {
+    "n": "gear_notes",
+    "t": "text",
+    "l": "Gear notes"
+   },
+   {
+    "n": "vessel_state",
+    "t": "text",
+    "l": "Vessel state"
+   },
+   {
+    "n": "accept_remarks",
+    "t": "text",
+    "l": "Accept remarks"
+   }
+  ],
+  "label": "name",
+  "uniq": [],
+  "cols": [
+   "imo_no",
+   "name",
+   "vessel_type",
+   "flag",
+   "year_built",
+   "class_society"
+  ],
+  "group": "SMD",
+  "where": null,
+  "order": null
+ },
+ "work_shift": {
+  "title": "Work shift",
+  "fields": [
+   {
+    "n": "shift_date",
+    "t": "date",
+    "l": "Shift date",
+    "req": true
+   },
+   {
+    "n": "shift",
+    "t": "text",
+    "l": "Shift"
+   },
+   {
+    "n": "starts_at",
+    "t": "ts",
+    "l": "Starts at"
+   },
+   {
+    "n": "ends_at",
+    "t": "ts",
+    "l": "Ends at"
+   }
+  ],
+  "label": "shift_date",
+  "uniq": [],
+  "cols": [
+   "shift_date",
+   "shift",
+   "starts_at",
+   "ends_at"
+  ],
+  "group": "SMD",
+  "where": null,
+  "order": null
+ },
+ "nomination": {
+  "title": "Nomination",
+  "fields": [
+   {
+    "n": "shipment_no",
+    "t": "text",
+    "l": "Shipment no",
+    "req": true
+   },
+   {
+    "n": "season",
+    "t": "int",
+    "l": "Season"
+   },
+   {
+    "n": "vessel_id",
+    "t": "ref",
+    "l": "Vessel",
+    "ref": "vessel"
+   },
+   {
+    "n": "voyage_no",
+    "t": "text",
+    "l": "Voyage no"
+   },
+   {
+    "n": "buyer",
+    "t": "text",
+    "l": "Buyer"
+   },
+   {
+    "n": "nomination_date",
+    "t": "date",
+    "l": "Nomination date"
+   },
+   {
+    "n": "state",
+    "t": "text",
+    "l": "State"
+   },
+   {
+    "n": "eta",
+    "t": "ts",
+    "l": "Eta"
+   },
+   {
+    "n": "max_intake_mt",
+    "t": "num",
+    "l": "Max intake mt"
+   },
+   {
+    "n": "stowage_plan_wmt",
+    "t": "num",
+    "l": "Stowage plan wmt"
+   },
+   {
+    "n": "bl_qty_wmt",
+    "t": "num",
+    "l": "Bl qty wmt"
+   },
+   {
+    "n": "cp_load_rate_wmt_day",
+    "t": "num",
+    "l": "Cp load rate wmt day"
+   },
+   {
+    "n": "dem_rate_usd_day",
+    "t": "num",
+    "l": "Dem rate usd day"
+   },
+   {
+    "n": "despatch_pct",
+    "t": "num",
+    "l": "Despatch pct"
+   },
+   {
+    "n": "can_test_factor",
+    "t": "num",
+    "l": "Can test factor"
+   },
+   {
+    "n": "grace_hours",
+    "t": "num",
+    "l": "Grace hours"
+   },
+   {
+    "n": "laytime_start_override",
+    "t": "ts",
+    "l": "Laytime start override"
+   },
+   {
+    "n": "laytime_start_override_reason",
+    "t": "text",
+    "l": "Laytime start override reason"
+   },
+   {
+    "n": "laytime_end_override",
+    "t": "ts",
+    "l": "Laytime end override"
+   },
+   {
+    "n": "approved_by",
+    "t": "text",
+    "l": "Approved by"
+   },
+   {
+    "n": "approved_at",
+    "t": "ts",
+    "l": "Approved at"
+   }
+  ],
+  "label": "shipment_no",
+  "uniq": [],
+  "cols": [
+   "shipment_no",
+   "season",
+   "vessel_id",
+   "voyage_no",
+   "buyer",
+   "nomination_date"
+  ],
+  "group": "SMD",
+  "where": null,
+  "order": null
+ },
+ "draft_survey_report": {
+  "title": "Draft survey report",
+  "fields": [
+   {
+    "n": "nomination_id",
+    "t": "ref",
+    "l": "Nomination",
+    "ref": "nomination"
+   },
+   {
+    "n": "report_no",
+    "t": "int",
+    "l": "Report no",
+    "req": true
+   },
+   {
+    "n": "survey_as_of",
+    "t": "ts",
+    "l": "Survey as of"
+   },
+   {
+    "n": "loaded_today_wmt",
+    "t": "num",
+    "l": "Loaded today wmt"
+   },
+   {
+    "n": "truckloads_today",
+    "t": "int",
+    "l": "Truckloads today"
+   },
+   {
+    "n": "weather",
+    "t": "text",
+    "l": "Weather"
+   },
+   {
+    "n": "sea_condition",
+    "t": "text",
+    "l": "Sea condition"
+   },
+   {
+    "n": "etc_remarks",
+    "t": "text",
+    "l": "Etc remarks"
+   }
+  ],
+  "label": "report_no",
+  "uniq": [],
+  "cols": [
+   "nomination_id",
+   "report_no",
+   "survey_as_of",
+   "loaded_today_wmt",
+   "truckloads_today",
+   "weather"
+  ],
+  "group": "SMD",
+  "where": null,
+  "order": null
+ },
+ "lct_trip": {
+  "title": "Lct trip",
+  "fields": [
+   {
+    "n": "nomination_id",
+    "t": "ref",
+    "l": "Nomination",
+    "ref": "nomination"
+   },
+   {
+    "n": "trip_ticket_no",
+    "t": "text",
+    "l": "Trip ticket no",
+    "req": true
+   },
+   {
+    "n": "trip_date",
+    "t": "date",
+    "l": "Trip date"
+   },
+   {
+    "n": "craft_id",
+    "t": "ref",
+    "l": "Craft",
+    "ref": "craft"
+   },
+   {
+    "n": "tug_id",
+    "t": "ref",
+    "l": "Tug",
+    "ref": "craft"
+   },
+   {
+    "n": "ore_type",
+    "t": "text",
+    "l": "Ore type"
+   },
+   {
+    "n": "weather",
+    "t": "text",
+    "l": "Weather"
+   },
+   {
+    "n": "loading_point_id",
+    "t": "ref",
+    "l": "Loading point",
+    "ref": "loading_point"
+   },
+   {
+    "n": "tx_operator",
+    "t": "text",
+    "l": "Tx operator"
+   },
+   {
+    "n": "equipment_id",
+    "t": "ref",
+    "l": "Equipment",
+    "ref": "equipment_unit"
+   },
+   {
+    "n": "arrival_causeway",
+    "t": "ts",
+    "l": "Arrival causeway"
+   },
+   {
+    "n": "loading_start",
+    "t": "ts",
+    "l": "Loading start"
+   },
+   {
+    "n": "loading_end",
+    "t": "ts",
+    "l": "Loading end"
+   },
+   {
+    "n": "departure_causeway",
+    "t": "ts",
+    "l": "Departure causeway"
+   },
+   {
+    "n": "alongside_mv",
+    "t": "ts",
+    "l": "Alongside mv"
+   },
+   {
+    "n": "unloading_start",
+    "t": "ts",
+    "l": "Unloading start"
+   },
+   {
+    "n": "cast_off",
+    "t": "ts",
+    "l": "Cast off"
+   },
+   {
+    "n": "return_arrival",
+    "t": "ts",
+    "l": "Return arrival"
+   },
+   {
+    "n": "tl_cpc",
+    "t": "int",
+    "l": "Tl cpc"
+   },
+   {
+    "n": "tl_mmo",
+    "t": "int",
+    "l": "Tl mmo"
+   },
+   {
+    "n": "assigned_to",
+    "t": "text",
+    "l": "Assigned to"
+   },
+   {
+    "n": "field_notes",
+    "t": "text",
+    "l": "Field notes"
+   },
+   {
+    "n": "unloading_end",
+    "t": "ts",
+    "l": "Unloading end"
+   }
+  ],
+  "label": "trip_ticket_no",
+  "uniq": [],
+  "cols": [
+   "nomination_id",
+   "trip_ticket_no",
+   "trip_date",
+   "craft_id",
+   "tug_id",
+   "ore_type"
+  ],
+  "group": "SMD",
+  "where": null,
+  "order": null
+ },
+ "nomination_eta": {
+  "title": "Nomination eta",
+  "fields": [
+   {
+    "n": "nomination_id",
+    "t": "ref",
+    "l": "Nomination",
+    "ref": "nomination",
+    "req": true
+   },
+   {
+    "n": "eta",
+    "t": "ts",
+    "l": "Eta"
+   },
+   {
+    "n": "received_at",
+    "t": "ts",
+    "l": "Received at"
+   },
+   {
+    "n": "source",
+    "t": "text",
+    "l": "Source"
+   }
+  ],
+  "label": "nomination_id",
+  "uniq": [],
+  "cols": [
+   "nomination_id",
+   "eta",
+   "received_at",
+   "source"
+  ],
+  "group": "SMD",
+  "where": null,
+  "order": null
+ },
+ "shift_attendance": {
+  "title": "Shift attendance",
+  "fields": [
+   {
+    "n": "work_shift_id",
+    "t": "ref",
+    "l": "Work shift",
+    "ref": "work_shift",
+    "req": true
+   },
+   {
+    "n": "personnel_id",
+    "t": "ref",
+    "l": "Personnel",
+    "ref": "personnel"
+   },
+   {
+    "n": "nomination_id",
+    "t": "ref",
+    "l": "Nomination",
+    "ref": "nomination"
+   },
+   {
+    "n": "attendance",
+    "t": "text",
+    "l": "Attendance"
+   },
+   {
+    "n": "time_in",
+    "t": "ts",
+    "l": "Time in"
+   },
+   {
+    "n": "time_out",
+    "t": "ts",
+    "l": "Time out"
+   },
+   {
+    "n": "hatch_gang",
+    "t": "text",
+    "l": "Hatch gang"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "work_shift_id",
+  "uniq": [],
+  "cols": [
+   "work_shift_id",
+   "personnel_id",
+   "nomination_id",
+   "attendance",
+   "time_in",
+   "time_out"
+  ],
+  "group": "SMD",
+  "where": null,
+  "order": null
+ },
+ "turnover_report": {
+  "title": "Turnover report",
+  "fields": [
+   {
+    "n": "work_shift_id",
+    "t": "ref",
+    "l": "Work shift",
+    "ref": "work_shift",
+    "req": true
+   },
+   {
+    "n": "nomination_id",
+    "t": "ref",
+    "l": "Nomination",
+    "ref": "nomination"
+   },
+   {
+    "n": "prepared_by",
+    "t": "text",
+    "l": "Prepared by"
+   },
+   {
+    "n": "prepared_at",
+    "t": "ts",
+    "l": "Prepared at"
+   },
+   {
+    "n": "vessel_status",
+    "t": "text",
+    "l": "Vessel status"
+   },
+   {
+    "n": "cargo_this_shift_wmt",
+    "t": "num",
+    "l": "Cargo this shift wmt"
+   },
+   {
+    "n": "cargo_to_date_wmt",
+    "t": "num",
+    "l": "Cargo to date wmt"
+   },
+   {
+    "n": "lct_status",
+    "t": "text",
+    "l": "Lct status"
+   },
+   {
+    "n": "delays_summary",
+    "t": "text",
+    "l": "Delays summary"
+   },
+   {
+    "n": "weather_sea",
+    "t": "text",
+    "l": "Weather sea"
+   },
+   {
+    "n": "equipment_issues",
+    "t": "text",
+    "l": "Equipment issues"
+   },
+   {
+    "n": "safety_environment",
+    "t": "text",
+    "l": "Safety environment"
+   },
+   {
+    "n": "pending_instructions",
+    "t": "text",
+    "l": "Pending instructions"
+   },
+   {
+    "n": "attendance_summary",
+    "t": "text",
+    "l": "Attendance summary"
+   },
+   {
+    "n": "acknowledged_by",
+    "t": "text",
+    "l": "Acknowledged by"
+   },
+   {
+    "n": "acknowledged_at",
+    "t": "ts",
+    "l": "Acknowledged at"
+   }
+  ],
+  "label": "work_shift_id",
+  "uniq": [],
+  "cols": [
+   "work_shift_id",
+   "nomination_id",
+   "prepared_by",
+   "prepared_at",
+   "vessel_status",
+   "cargo_this_shift_wmt"
+  ],
+  "group": "SMD",
+  "where": null,
+  "order": null
+ },
+ "sof_event": {
+  "title": "Sof event",
+  "fields": [
+   {
+    "n": "nomination_id",
+    "t": "ref",
+    "l": "Nomination",
+    "ref": "nomination",
+    "req": true
+   },
+   {
+    "n": "event_time",
+    "t": "ts",
+    "l": "Event time"
+   },
+   {
+    "n": "description",
+    "t": "text",
+    "l": "Description"
+   },
+   {
+    "n": "category_id",
+    "t": "ref",
+    "l": "Category",
+    "ref": "activity_category"
+   },
+   {
+    "n": "factor",
+    "t": "num",
+    "l": "Factor"
+   },
+   {
+    "n": "factor_change_reason",
+    "t": "text",
+    "l": "Factor change reason"
+   },
+   {
+    "n": "milestone",
+    "t": "text",
+    "l": "Milestone"
+   },
+   {
+    "n": "holds_cranes",
+    "t": "text",
+    "l": "Holds cranes"
+   },
+   {
+    "n": "cranes_down",
+    "t": "int",
+    "l": "Cranes down"
+   },
+   {
+    "n": "cranes_down_ids",
+    "t": "text",
+    "l": "Cranes downs"
+   },
+   {
+    "n": "gangs",
+    "t": "int",
+    "l": "Gangs"
+   },
+   {
+    "n": "lct_trip_id",
+    "t": "ref",
+    "l": "Lct trip",
+    "ref": "lct_trip"
+   },
+   {
+    "n": "late_entry_reason",
+    "t": "text",
+    "l": "Late entry reason"
+   }
+  ],
+  "label": "nomination_id",
+  "uniq": [],
+  "cols": [
+   "nomination_id",
+   "event_time",
+   "category_id",
+   "factor",
+   "factor_change_reason",
+   "milestone"
+  ],
+  "group": "SMD",
+  "where": null,
+  "order": null
+ },
+ "vessel_position": {
+  "title": "Vessel position",
+  "fields": [
+   {
+    "n": "nomination_id",
+    "t": "ref",
+    "l": "Nomination",
+    "ref": "nomination",
+    "req": true
+   },
+   {
+    "n": "anchorage_point_id",
+    "t": "ref",
+    "l": "Anchorage point",
+    "ref": "anchorage_point"
+   },
+   {
+    "n": "from_point_id",
+    "t": "ref",
+    "l": "From point",
+    "ref": "anchorage_point"
+   },
+   {
+    "n": "shift_start",
+    "t": "ts",
+    "l": "Shift start"
+   },
+   {
+    "n": "anchored_at",
+    "t": "ts",
+    "l": "Anchored at"
+   },
+   {
+    "n": "reason",
+    "t": "text",
+    "l": "Reason"
+   },
+   {
+    "n": "requested_by",
+    "t": "text",
+    "l": "Requested by"
+   },
+   {
+    "n": "sof_event_id",
+    "t": "ref",
+    "l": "Sof event",
+    "ref": "sof_event"
+   }
+  ],
+  "label": "nomination_id",
+  "uniq": [],
+  "cols": [
+   "nomination_id",
+   "anchorage_point_id",
+   "from_point_id",
+   "shift_start",
+   "anchored_at",
+   "requested_by"
+  ],
+  "group": "SMD",
+  "where": null,
+  "order": null
+ },
+ "department": {
+  "title": "Department",
+  "fields": [
+   {
+    "n": "code",
+    "t": "text",
+    "l": "Code"
+   },
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   },
+   {
+    "n": "division",
+    "t": "text",
+    "l": "Division"
+   },
+   {
+    "n": "sort_order",
+    "t": "int",
+    "l": "Sort order"
+   }
+  ],
+  "label": "name",
+  "uniq": [],
+  "cols": [
+   "code",
+   "name",
+   "division",
+   "sort_order"
+  ],
+  "group": "Shared",
+  "where": null,
+  "order": null
+ },
+ "contractor": {
+  "title": "Contractor",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   },
+   {
+    "n": "contact_person",
+    "t": "text",
+    "l": "Contact person"
+   },
+   {
+    "n": "phone",
+    "t": "text",
+    "l": "Phone"
+   },
+   {
+    "n": "contract_no",
+    "t": "text",
+    "l": "Contract no"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   },
+   {
+    "n": "contractor_type",
+    "t": "text",
+    "l": "Contractor type"
+   },
+   {
+    "n": "licence_no",
+    "t": "text",
+    "l": "Licence no"
+   },
+   {
+    "n": "licence_until",
+    "t": "date",
+    "l": "Licence until"
+   },
+   {
+    "n": "contract_from",
+    "t": "date",
+    "l": "Contract from"
+   },
+   {
+    "n": "contract_until",
+    "t": "date",
+    "l": "Contract until"
+   },
+   {
+    "n": "accredited_until",
+    "t": "date",
+    "l": "Accredited until"
+   },
+   {
+    "n": "guards_per_shift",
+    "t": "int",
+    "l": "Guards per shift"
+   },
+   {
+    "n": "posts",
+    "t": "text",
+    "l": "Posts"
+   }
+  ],
+  "label": "name",
+  "uniq": [],
+  "cols": [
+   "name",
+   "contact_person",
+   "phone",
+   "contract_no",
+   "contractor_type",
+   "licence_no"
+  ],
+  "group": "Shared",
+  "where": null,
+  "order": null
+ },
+ "lct_trip_load": {
+  "title": "Lct trip load",
+  "fields": [
+   {
+    "n": "nomination_id",
+    "t": "ref",
+    "l": "Nomination",
+    "ref": "nomination",
+    "req": true
+   },
+   {
+    "n": "lct_trip_id",
+    "t": "ref",
+    "l": "Lct trip",
+    "ref": "lct_trip"
+   },
+   {
+    "n": "contractor_id",
+    "t": "ref",
+    "l": "Contractor",
+    "ref": "contractor"
+   },
+   {
+    "n": "truckloads",
+    "t": "int",
+    "l": "Truckloads"
+   }
+  ],
+  "label": "nomination_id",
+  "uniq": [],
+  "cols": [
+   "nomination_id",
+   "lct_trip_id",
+   "contractor_id",
+   "truckloads"
+  ],
+  "group": "SMD",
+  "where": null,
+  "order": null
+ },
+ "shift_lineup": {
+  "title": "Shift lineup",
+  "fields": [
+   {
+    "n": "prod_date",
+    "t": "date",
+    "l": "Prod date",
+    "req": true
+   },
+   {
+    "n": "shift",
+    "t": "text",
+    "l": "Shift"
+   },
+   {
+    "n": "area_id",
+    "t": "ref",
+    "l": "Area",
+    "ref": "mining_area"
+   },
+   {
+    "n": "foreman_id",
+    "t": "ref",
+    "l": "Foreman",
+    "ref": "hr_person"
+   },
+   {
+    "n": "posted_at",
+    "t": "ts",
+    "l": "Posted at"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "prod_date",
+  "uniq": [],
+  "cols": [
+   "prod_date",
+   "shift",
+   "area_id",
+   "foreman_id",
+   "posted_at"
+  ],
+  "group": "MPD",
+  "where": null,
+  "order": null
+ },
+ "shift_log": {
+  "title": "Shift log",
+  "fields": [
+   {
+    "n": "prod_date",
+    "t": "date",
+    "l": "Prod date",
+    "req": true
+   },
+   {
+    "n": "shift",
+    "t": "text",
+    "l": "Shift"
+   },
+   {
+    "n": "area_id",
+    "t": "ref",
+    "l": "Area",
+    "ref": "mining_area"
+   },
+   {
+    "n": "log_time",
+    "t": "ts",
+    "l": "Log time"
+   },
+   {
+    "n": "kind",
+    "t": "text",
+    "l": "Kind"
+   },
+   {
+    "n": "unit_area",
+    "t": "text",
+    "l": "Unit area"
+   },
+   {
+    "n": "description",
+    "t": "text",
+    "l": "Description"
+   },
+   {
+    "n": "rain_gauge_mm",
+    "t": "num",
+    "l": "Rain gauge mm"
+   },
+   {
+    "n": "rain_1h_mm",
+    "t": "num",
+    "l": "Rain 1h mm"
+   },
+   {
+    "n": "rain_24h_mm",
+    "t": "num",
+    "l": "Rain 24h mm"
+   },
+   {
+    "n": "tarp_level",
+    "t": "text",
+    "l": "Tarp level"
+   },
+   {
+    "n": "action_taken",
+    "t": "text",
+    "l": "Action taken"
+   },
+   {
+    "n": "by_name",
+    "t": "text",
+    "l": "By name"
+   }
+  ],
+  "label": "prod_date",
+  "uniq": [],
+  "cols": [
+   "prod_date",
+   "shift",
+   "area_id",
+   "log_time",
+   "kind",
+   "unit_area"
+  ],
+  "group": "MPD",
+  "where": null,
+  "order": null
+ },
+ "shift_lock": {
+  "title": "Shift lock",
+  "fields": [
+   {
+    "n": "prod_date",
+    "t": "date",
+    "l": "Prod date",
+    "req": true
+   },
+   {
+    "n": "shift",
+    "t": "text",
+    "l": "Shift"
+   },
+   {
+    "n": "area_id",
+    "t": "ref",
+    "l": "Area",
+    "ref": "mining_area"
+   },
+   {
+    "n": "verified_by",
+    "t": "text",
+    "l": "Verified by"
+   },
+   {
+    "n": "verified_at",
+    "t": "ts",
+    "l": "Verified at"
+   },
+   {
+    "n": "locked_by",
+    "t": "text",
+    "l": "Locked by"
+   },
+   {
+    "n": "locked_at",
+    "t": "ts",
+    "l": "Locked at"
+   },
+   {
+    "n": "approved_by",
+    "t": "text",
+    "l": "Approved by"
+   },
+   {
+    "n": "approved_at",
+    "t": "ts",
+    "l": "Approved at"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "prod_date",
+  "uniq": [],
+  "cols": [
+   "prod_date",
+   "shift",
+   "area_id",
+   "verified_by",
+   "verified_at",
+   "locked_by"
+  ],
+  "group": "MPD",
+  "where": null,
+  "order": null
+ },
+ "reclaim_instruction": {
+  "title": "Reclaim instruction",
+  "fields": [
+   {
+    "n": "instr_no",
+    "t": "text",
+    "l": "Instr no",
+    "req": true
+   },
+   {
+    "n": "issued_on",
+    "t": "date",
+    "l": "Issued on"
+   },
+   {
+    "n": "valid_until",
+    "t": "date",
+    "l": "Valid until"
+   },
+   {
+    "n": "nomination_id",
+    "t": "ref",
+    "l": "Nomination",
+    "ref": "nomination"
+   },
+   {
+    "n": "target_ni",
+    "t": "num",
+    "l": "Target ni"
+   },
+   {
+    "n": "target_fe",
+    "t": "num",
+    "l": "Target fe"
+   },
+   {
+    "n": "special",
+    "t": "text",
+    "l": "Special"
+   },
+   {
+    "n": "issued_by",
+    "t": "text",
+    "l": "Issued by"
+   },
+   {
+    "n": "received_by",
+    "t": "text",
+    "l": "Received by"
+   },
+   {
+    "n": "instr_state",
+    "t": "text",
+    "l": "Instr state"
+   }
+  ],
+  "label": "instr_no",
+  "uniq": [],
+  "cols": [
+   "instr_no",
+   "issued_on",
+   "valid_until",
+   "nomination_id",
+   "target_ni",
+   "target_fe"
+  ],
+  "group": "MPD",
+  "where": null,
+  "order": null
+ },
+ "unit_status": {
+  "title": "Unit status",
+  "fields": [
+   {
+    "n": "unit_id",
+    "t": "ref",
+    "l": "Unit",
+    "ref": "equipment_unit"
+   },
+   {
+    "n": "at",
+    "t": "ts",
+    "l": "At"
+   },
+   {
+    "n": "state",
+    "t": "text",
+    "l": "State"
+   },
+   {
+    "n": "code",
+    "t": "text",
+    "l": "Code",
+    "req": true
+   },
+   {
+    "n": "wo_id",
+    "t": "ref",
+    "l": "Wo",
+    "ref": "work_order"
+   },
+   {
+    "n": "note",
+    "t": "text",
+    "l": "Note"
+   },
+   {
+    "n": "by_name",
+    "t": "text",
+    "l": "By name"
+   }
+  ],
+  "label": "code",
+  "uniq": [],
+  "cols": [
+   "unit_id",
+   "at",
+   "state",
+   "code",
+   "wo_id",
+   "note"
+  ],
+  "group": "EMD",
+  "where": null,
+  "order": null
+ },
+ "smr_reading": {
+  "title": "Smr reading",
+  "fields": [
+   {
+    "n": "unit_id",
+    "t": "ref",
+    "l": "Unit",
+    "ref": "equipment_unit",
+    "req": true
+   },
+   {
+    "n": "prod_date",
+    "t": "date",
+    "l": "Prod date"
+   },
+   {
+    "n": "shift",
+    "t": "text",
+    "l": "Shift"
+   },
+   {
+    "n": "smr",
+    "t": "num",
+    "l": "Smr"
+   },
+   {
+    "n": "estimated",
+    "t": "bool",
+    "l": "Estimated"
+   },
+   {
+    "n": "note",
+    "t": "text",
+    "l": "Note"
+   }
+  ],
+  "label": "unit_id",
+  "uniq": [],
+  "cols": [
+   "unit_id",
+   "prod_date",
+   "shift",
+   "smr",
+   "note"
+  ],
+  "group": "EMD",
+  "where": null,
+  "order": null
+ },
+ "work_order": {
+  "title": "Work order",
+  "fields": [
+   {
+    "n": "wo_no",
+    "t": "text",
+    "l": "Wo no",
+    "req": true
+   },
+   {
+    "n": "unit_id",
+    "t": "ref",
+    "l": "Unit",
+    "ref": "equipment_unit"
+   },
+   {
+    "n": "kind",
+    "t": "text",
+    "l": "Kind"
+   },
+   {
+    "n": "priority",
+    "t": "text",
+    "l": "Priority"
+   },
+   {
+    "n": "reported_at",
+    "t": "ts",
+    "l": "Reported at"
+   },
+   {
+    "n": "reported_by",
+    "t": "text",
+    "l": "Reported by"
+   },
+   {
+    "n": "location",
+    "t": "text",
+    "l": "Location"
+   },
+   {
+    "n": "symptom",
+    "t": "text",
+    "l": "Symptom"
+   },
+   {
+    "n": "responded_at",
+    "t": "ts",
+    "l": "Responded at"
+   },
+   {
+    "n": "repair_started_at",
+    "t": "ts",
+    "l": "Repair started at"
+   },
+   {
+    "n": "repair_ended_at",
+    "t": "ts",
+    "l": "Repair ended at"
+   },
+   {
+    "n": "released_at",
+    "t": "ts",
+    "l": "Released at"
+   },
+   {
+    "n": "released_by",
+    "t": "text",
+    "l": "Released by"
+   },
+   {
+    "n": "mechanics",
+    "t": "text",
+    "l": "Mechanics"
+   },
+   {
+    "n": "labour_h",
+    "t": "num",
+    "l": "Labour h"
+   },
+   {
+    "n": "parts",
+    "t": "text",
+    "l": "Parts"
+   },
+   {
+    "n": "cause_code",
+    "t": "text",
+    "l": "Cause code"
+   },
+   {
+    "n": "work_done",
+    "t": "text",
+    "l": "Work done"
+   },
+   {
+    "n": "pm_level",
+    "t": "num",
+    "l": "Pm level"
+   },
+   {
+    "n": "smr",
+    "t": "num",
+    "l": "Smr"
+   },
+   {
+    "n": "wo_state",
+    "t": "text",
+    "l": "Wo state"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "wo_no",
+  "uniq": [],
+  "cols": [
+   "wo_no",
+   "unit_id",
+   "kind",
+   "priority",
+   "reported_at",
+   "reported_by"
+  ],
+  "group": "EMD",
+  "where": null,
+  "order": null
+ },
+ "pm_extension": {
+  "title": "Pm extension",
+  "fields": [
+   {
+    "n": "unit_id",
+    "t": "ref",
+    "l": "Unit",
+    "ref": "equipment_unit",
+    "req": true
+   },
+   {
+    "n": "due_smr",
+    "t": "num",
+    "l": "Due smr"
+   },
+   {
+    "n": "extend_to_smr",
+    "t": "num",
+    "l": "Extend to smr"
+   },
+   {
+    "n": "pct",
+    "t": "num",
+    "l": "Pct"
+   },
+   {
+    "n": "reason",
+    "t": "text",
+    "l": "Reason"
+   },
+   {
+    "n": "approved_by",
+    "t": "text",
+    "l": "Approved by"
+   },
+   {
+    "n": "approved_at",
+    "t": "ts",
+    "l": "Approved at"
+   }
+  ],
+  "label": "unit_id",
+  "uniq": [],
+  "cols": [
+   "unit_id",
+   "due_smr",
+   "extend_to_smr",
+   "pct",
+   "approved_by",
+   "approved_at"
+  ],
+  "group": "EMD",
+  "where": null,
+  "order": null
+ },
+ "fuel_tank": {
+  "title": "Fuel tank",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   },
+   {
+    "n": "kind",
+    "t": "text",
+    "l": "Kind"
+   },
+   {
+    "n": "depot",
+    "t": "text",
+    "l": "Depot"
+   },
+   {
+    "n": "capacity_l",
+    "t": "num",
+    "l": "Capacity l"
+   },
+   {
+    "n": "unit_id",
+    "t": "ref",
+    "l": "Unit",
+    "ref": "equipment_unit"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [],
+  "cols": [
+   "name",
+   "kind",
+   "depot",
+   "capacity_l",
+   "unit_id",
+   "active"
+  ],
+  "group": "SCM",
+  "where": null,
+  "order": null
+ },
+ "fuel_move": {
+  "title": "Fuel move",
+  "fields": [
+   {
+    "n": "moved_at",
+    "t": "ts",
+    "l": "Moved at",
+    "req": true
+   },
+   {
+    "n": "kind",
+    "t": "text",
+    "l": "Kind"
+   },
+   {
+    "n": "tank_id",
+    "t": "ref",
+    "l": "Tank",
+    "ref": "fuel_tank"
+   },
+   {
+    "n": "to_tank_id",
+    "t": "ref",
+    "l": "To tank",
+    "ref": "fuel_tank"
+   },
+   {
+    "n": "unit_id",
+    "t": "ref",
+    "l": "Unit",
+    "ref": "equipment_unit"
+   },
+   {
+    "n": "litres",
+    "t": "num",
+    "l": "Litres"
+   },
+   {
+    "n": "meter_before",
+    "t": "num",
+    "l": "Meter before"
+   },
+   {
+    "n": "meter_after",
+    "t": "num",
+    "l": "Meter after"
+   },
+   {
+    "n": "smr",
+    "t": "num",
+    "l": "Smr"
+   },
+   {
+    "n": "tender",
+    "t": "text",
+    "l": "Tender"
+   },
+   {
+    "n": "operator",
+    "t": "text",
+    "l": "Operator"
+   },
+   {
+    "n": "seal_no",
+    "t": "text",
+    "l": "Seal no"
+   },
+   {
+    "n": "ref",
+    "t": "text",
+    "l": "Ref"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "moved_at",
+  "uniq": [],
+  "cols": [
+   "moved_at",
+   "kind",
+   "tank_id",
+   "to_tank_id",
+   "unit_id",
+   "litres"
+  ],
+  "group": "SCM",
+  "where": null,
+  "order": null
+ },
+ "fuel_dip": {
+  "title": "Fuel dip",
+  "fields": [
+   {
+    "n": "tank_id",
+    "t": "ref",
+    "l": "Tank",
+    "ref": "fuel_tank",
+    "req": true
+   },
+   {
+    "n": "dip_date",
+    "t": "date",
+    "l": "Dip date"
+   },
+   {
+    "n": "dip_l",
+    "t": "num",
+    "l": "Dip l"
+   },
+   {
+    "n": "meter",
+    "t": "num",
+    "l": "Meter"
+   },
+   {
+    "n": "note",
+    "t": "text",
+    "l": "Note"
+   }
+  ],
+  "label": "tank_id",
+  "uniq": [],
+  "cols": [
+   "tank_id",
+   "dip_date",
+   "dip_l",
+   "meter",
+   "note"
+  ],
+  "group": "SCM",
+  "where": null,
+  "order": null
+ },
+ "hr_person": {
+  "title": "Hr person",
+  "fields": [
+   {
+    "n": "emp_no",
+    "t": "text",
+    "l": "Emp no"
+   },
+   {
+    "n": "full_name",
+    "t": "text",
+    "l": "Full name",
+    "req": true
+   },
+   {
+    "n": "position",
+    "t": "text",
+    "l": "Position"
+   },
+   {
+    "n": "dept_code",
+    "t": "text",
+    "l": "Dept code"
+   },
+   {
+    "n": "employer_id",
+    "t": "ref",
+    "l": "Employer",
+    "ref": "contractor"
+   },
+   {
+    "n": "location",
+    "t": "text",
+    "l": "Location"
+   },
+   {
+    "n": "roster_default",
+    "t": "text",
+    "l": "Roster default"
+   },
+   {
+    "n": "date_hired",
+    "t": "date",
+    "l": "Date hired"
+   },
+   {
+    "n": "separated_on",
+    "t": "date",
+    "l": "Separated on"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   },
+   {
+    "n": "tour_scheme",
+    "t": "text",
+    "l": "Tour scheme"
+   },
+   {
+    "n": "tour_start",
+    "t": "date",
+    "l": "Tour start"
+   }
+  ],
+  "label": "full_name",
+  "uniq": [],
+  "cols": [
+   "emp_no",
+   "full_name",
+   "position",
+   "dept_code",
+   "employer_id",
+   "location",
+   "active"
+  ],
+  "group": "HRA",
+  "where": null,
+  "order": null
+ },
+ "hr_holiday": {
+  "title": "Hr holiday",
+  "fields": [
+   {
+    "n": "hol_date",
+    "t": "date",
+    "l": "Hol date"
+   },
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   },
+   {
+    "n": "kind",
+    "t": "text",
+    "l": "Kind"
+   },
+   {
+    "n": "memo_ref",
+    "t": "text",
+    "l": "Memo ref"
+   }
+  ],
+  "label": "name",
+  "uniq": [],
+  "cols": [
+   "hol_date",
+   "name",
+   "kind",
+   "memo_ref"
+  ],
+  "group": "HRA",
+  "where": null,
+  "order": null
+ },
+ "hr_leave_credit": {
+  "title": "Hr leave credit",
+  "fields": [
+   {
+    "n": "person_id",
+    "t": "ref",
+    "l": "Person",
+    "ref": "hr_person",
+    "req": true
+   },
+   {
+    "n": "year",
+    "t": "int",
+    "l": "Year"
+   },
+   {
+    "n": "leave_type",
+    "t": "text",
+    "l": "Leave type"
+   },
+   {
+    "n": "days",
+    "t": "num",
+    "l": "Days"
+   }
+  ],
+  "label": "person_id",
+  "uniq": [],
+  "cols": [
+   "person_id",
+   "year",
+   "leave_type",
+   "days"
+  ],
+  "group": "HRA",
+  "where": null,
+  "order": null
+ },
+ "hr_attendance": {
+  "title": "Hr attendance",
+  "fields": [
+   {
+    "n": "person_id",
+    "t": "ref",
+    "l": "Person",
+    "ref": "hr_person",
+    "req": true
+   },
+   {
+    "n": "work_date",
+    "t": "date",
+    "l": "Work date"
+   },
+   {
+    "n": "shift",
+    "t": "text",
+    "l": "Shift"
+   },
+   {
+    "n": "att_status",
+    "t": "text",
+    "l": "Att status"
+   },
+   {
+    "n": "time_in",
+    "t": "ts",
+    "l": "Time in"
+   },
+   {
+    "n": "time_out",
+    "t": "ts",
+    "l": "Time out"
+   },
+   {
+    "n": "source",
+    "t": "text",
+    "l": "Source"
+   },
+   {
+    "n": "late_min",
+    "t": "num",
+    "l": "Late min"
+   },
+   {
+    "n": "undertime_min",
+    "t": "num",
+    "l": "Undertime min"
+   },
+   {
+    "n": "hours_worked",
+    "t": "num",
+    "l": "Hours worked"
+   },
+   {
+    "n": "night_hours",
+    "t": "num",
+    "l": "Night hours"
+   },
+   {
+    "n": "ot_hours",
+    "t": "num",
+    "l": "Ot hours"
+   },
+   {
+    "n": "unapproved_ot",
+    "t": "num",
+    "l": "Unapproved ot"
+   },
+   {
+    "n": "day_type",
+    "t": "text",
+    "l": "Day type"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   },
+   {
+    "n": "corr_reason",
+    "t": "text",
+    "l": "Corr reason"
+   },
+   {
+    "n": "corr_approved_by",
+    "t": "text",
+    "l": "Corr approved by"
+   }
+  ],
+  "label": "person_id",
+  "uniq": [],
+  "cols": [
+   "person_id",
+   "work_date",
+   "shift",
+   "att_status",
+   "time_in",
+   "time_out"
+  ],
+  "group": "HRA",
+  "where": null,
+  "order": null
+ },
+ "hr_ot": {
+  "title": "Hr ot",
+  "fields": [
+   {
+    "n": "person_id",
+    "t": "ref",
+    "l": "Person",
+    "ref": "hr_person",
+    "req": true
+   },
+   {
+    "n": "date_from",
+    "t": "date",
+    "l": "Date from"
+   },
+   {
+    "n": "date_to",
+    "t": "date",
+    "l": "Date to"
+   },
+   {
+    "n": "hours_per_day",
+    "t": "num",
+    "l": "Hours per day"
+   },
+   {
+    "n": "reason",
+    "t": "text",
+    "l": "Reason"
+   },
+   {
+    "n": "approved_by_name",
+    "t": "text",
+    "l": "Approved by name"
+   },
+   {
+    "n": "approved_on",
+    "t": "date",
+    "l": "Approved on"
+   },
+   {
+    "n": "emergency",
+    "t": "bool",
+    "l": "Emergency"
+   },
+   {
+    "n": "ot_no",
+    "t": "text",
+    "l": "Ot no"
+   },
+   {
+    "n": "shift",
+    "t": "text",
+    "l": "Shift"
+   },
+   {
+    "n": "time_from",
+    "t": "text",
+    "l": "Time from"
+   },
+   {
+    "n": "time_to",
+    "t": "text",
+    "l": "Time to"
+   },
+   {
+    "n": "activity",
+    "t": "text",
+    "l": "Activity"
+   },
+   {
+    "n": "filed_by",
+    "t": "text",
+    "l": "Filed by"
+   },
+   {
+    "n": "filed_on",
+    "t": "date",
+    "l": "Filed on"
+   },
+   {
+    "n": "div_approved_by",
+    "t": "text",
+    "l": "Div approved by"
+   },
+   {
+    "n": "div_approved_on",
+    "t": "date",
+    "l": "Div approved on"
+   },
+   {
+    "n": "rmm_approved_by",
+    "t": "text",
+    "l": "Rmm approved by"
+   },
+   {
+    "n": "rmm_approved_on",
+    "t": "date",
+    "l": "Rmm approved on"
+   },
+   {
+    "n": "ot_state",
+    "t": "text",
+    "l": "Ot state"
+   }
+  ],
+  "label": "person_id",
+  "uniq": [],
+  "cols": [
+   "person_id",
+   "date_from",
+   "date_to",
+   "hours_per_day",
+   "approved_by_name",
+   "approved_on"
+  ],
+  "group": "HRA",
+  "where": null,
+  "order": null
+ },
+ "hr_leave": {
+  "title": "Hr leave",
+  "fields": [
+   {
+    "n": "person_id",
+    "t": "ref",
+    "l": "Person",
+    "ref": "hr_person",
+    "req": true
+   },
+   {
+    "n": "leave_type",
+    "t": "text",
+    "l": "Leave type"
+   },
+   {
+    "n": "date_from",
+    "t": "date",
+    "l": "Date from"
+   },
+   {
+    "n": "date_to",
+    "t": "date",
+    "l": "Date to"
+   },
+   {
+    "n": "days",
+    "t": "num",
+    "l": "Days"
+   },
+   {
+    "n": "reason",
+    "t": "text",
+    "l": "Reason"
+   },
+   {
+    "n": "approved_by_name",
+    "t": "text",
+    "l": "Approved by name"
+   },
+   {
+    "n": "med_cert",
+    "t": "bool",
+    "l": "Med cert"
+   },
+   {
+    "n": "ref_no",
+    "t": "text",
+    "l": "Ref no"
+   },
+   {
+    "n": "filed_on",
+    "t": "date",
+    "l": "Filed on"
+   },
+   {
+    "n": "approved_on",
+    "t": "date",
+    "l": "Approved on"
+   },
+   {
+    "n": "entered_by",
+    "t": "text",
+    "l": "Entered by"
+   }
+  ],
+  "label": "person_id",
+  "uniq": [],
+  "cols": [
+   "person_id",
+   "leave_type",
+   "date_from",
+   "date_to",
+   "days",
+   "approved_by_name"
+  ],
+  "group": "HRA",
+  "where": null,
+  "order": null
+ },
+ "hr_cutoff": {
+  "title": "Hr cutoff",
+  "fields": [
+   {
+    "n": "period_start",
+    "t": "date",
+    "l": "Period start",
+    "req": true
+   },
+   {
+    "n": "period_end",
+    "t": "date",
+    "l": "Period end"
+   },
+   {
+    "n": "approved_by",
+    "t": "text",
+    "l": "Approved by"
+   },
+   {
+    "n": "approved_at",
+    "t": "ts",
+    "l": "Approved at"
+   },
+   {
+    "n": "sent_at",
+    "t": "ts",
+    "l": "Sent at"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "period_start",
+  "uniq": [],
+  "cols": [
+   "period_start",
+   "period_end",
+   "approved_by",
+   "approved_at",
+   "sent_at"
+  ],
+  "group": "HRA",
+  "where": null,
+  "order": null
+ },
+ "hr_headcount": {
+  "title": "Hr headcount",
+  "fields": [
+   {
+    "n": "work_date",
+    "t": "date",
+    "l": "Work date",
+    "req": true
+   },
+   {
+    "n": "shift",
+    "t": "text",
+    "l": "Shift"
+   },
+   {
+    "n": "contractor_id",
+    "t": "ref",
+    "l": "Contractor",
+    "ref": "contractor"
+   },
+   {
+    "n": "position",
+    "t": "text",
+    "l": "Position"
+   },
+   {
+    "n": "headcount",
+    "t": "int",
+    "l": "Headcount"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "work_date",
+  "uniq": [],
+  "cols": [
+   "work_date",
+   "shift",
+   "contractor_id",
+   "position",
+   "headcount"
+  ],
+  "group": "HRA",
+  "where": null,
+  "order": null
+ },
+ "hr_compliance": {
+  "title": "Hr compliance",
+  "fields": [
+   {
+    "n": "contractor_id",
+    "t": "ref",
+    "l": "Contractor",
+    "ref": "contractor",
+    "req": true
+   },
+   {
+    "n": "month",
+    "t": "text",
+    "l": "Month"
+   },
+   {
+    "n": "sss",
+    "t": "bool",
+    "l": "Sss"
+   },
+   {
+    "n": "philhealth",
+    "t": "bool",
+    "l": "Philhealth"
+   },
+   {
+    "n": "pagibig",
+    "t": "bool",
+    "l": "Pagibig"
+   },
+   {
+    "n": "wages",
+    "t": "bool",
+    "l": "Wages"
+   },
+   {
+    "n": "thirteenth",
+    "t": "bool",
+    "l": "Thirteenth"
+   },
+   {
+    "n": "verified_by_name",
+    "t": "text",
+    "l": "Verified by name"
+   },
+   {
+    "n": "notes",
+    "t": "text",
+    "l": "Notes"
+   }
+  ],
+  "label": "contractor_id",
+  "uniq": [],
+  "cols": [
+   "contractor_id",
+   "month",
+   "verified_by_name",
+   "notes"
+  ],
+  "group": "HRA",
+  "where": null,
+  "order": null
+ },
+ "hr_incident": {
+  "title": "Hr incident",
+  "fields": [
+   {
+    "n": "occurred_at",
+    "t": "ts",
+    "l": "Occurred at",
+    "req": true
+   },
+   {
+    "n": "location",
+    "t": "text",
+    "l": "Location"
+   },
+   {
+    "n": "kind",
+    "t": "text",
+    "l": "Kind"
+   },
+   {
+    "n": "description",
+    "t": "text",
+    "l": "Description"
+   },
+   {
+    "n": "persons",
+    "t": "text",
+    "l": "Persons"
+   },
+   {
+    "n": "action_taken",
+    "t": "text",
+    "l": "Action taken"
+   },
+   {
+    "n": "reported_by",
+    "t": "text",
+    "l": "Reported by"
+   },
+   {
+    "n": "inc_state",
+    "t": "text",
+    "l": "Inc state"
+   }
+  ],
+  "label": "occurred_at",
+  "uniq": [],
+  "cols": [
+   "occurred_at",
+   "location",
+   "kind",
+   "persons",
+   "action_taken",
+   "reported_by"
+  ],
+  "group": "HRA",
+  "where": null,
+  "order": null
+ },
+ "rain_gauge": {
+  "title": "Rain gauge",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   },
+   {
+    "n": "area_id",
+    "t": "ref",
+    "l": "Area",
+    "ref": "mining_area"
+   },
+   {
+    "n": "location",
+    "t": "text",
+    "l": "Location"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [],
+  "cols": [
+   "name",
+   "area_id",
+   "location",
+   "active"
+  ],
+  "group": "ENV and MPE",
+  "where": null,
+  "order": null
+ },
+ "rain_log": {
+  "title": "Rain log",
+  "fields": [
+   {
+    "n": "gauge_id",
+    "t": "ref",
+    "l": "Gauge",
+    "ref": "rain_gauge",
+    "req": true
+   },
+   {
+    "n": "log_date",
+    "t": "date",
+    "l": "Log date"
+   },
+   {
+    "n": "rain_mm",
+    "t": "num",
+    "l": "Rain mm"
+   },
+   {
+    "n": "read_at",
+    "t": "ts",
+    "l": "Read at"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "gauge_id",
+  "uniq": [],
+  "cols": [
+   "gauge_id",
+   "log_date",
+   "rain_mm",
+   "read_at"
+  ],
+  "group": "ENV and MPE",
+  "where": null,
+  "order": null
+ },
+ "plan_target": {
+  "title": "Plan target",
+  "fields": [
+   {
+    "n": "kpi",
+    "t": "text",
+    "l": "Kpi",
+    "req": true
+   },
+   {
+    "n": "period",
+    "t": "text",
+    "l": "Period"
+   },
+   {
+    "n": "target",
+    "t": "num",
+    "l": "Target"
+   },
+   {
+    "n": "actual_manual",
+    "t": "num",
+    "l": "Actual manual"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "kpi",
+  "uniq": [],
+  "cols": [
+   "kpi",
+   "period",
+   "target",
+   "actual_manual"
+  ],
+  "group": "ENV and MPE",
+  "where": null,
+  "order": null
+ },
+ "hr_tour_scheme": {
+  "title": "Hr tour scheme",
+  "fields": [
+   {
+    "n": "code",
+    "t": "text",
+    "l": "Code"
+   },
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   },
+   {
+    "n": "days_on",
+    "t": "int",
+    "l": "Days on"
+   },
+   {
+    "n": "days_off",
+    "t": "int",
+    "l": "Days off"
+   },
+   {
+    "n": "credit_days",
+    "t": "num",
+    "l": "Credit days"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [],
+  "cols": [
+   "code",
+   "name",
+   "days_on",
+   "days_off",
+   "credit_days",
+   "active"
+  ],
+  "group": "HRA",
+  "where": null,
+  "order": null
+ },
+ "hr_leave_rule": {
+  "title": "Hr leave rule",
+  "fields": [
+   {
+    "n": "leave_type",
+    "t": "text",
+    "l": "Leave type",
+    "req": true
+   },
+   {
+    "n": "days_per_year",
+    "t": "num",
+    "l": "Days per year"
+   },
+   {
+    "n": "after_months",
+    "t": "int",
+    "l": "After months"
+   },
+   {
+    "n": "statutory",
+    "t": "bool",
+    "l": "Statutory"
+   },
+   {
+    "n": "paid",
+    "t": "bool",
+    "l": "Paid"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "leave_type",
+  "uniq": [],
+  "cols": [
+   "leave_type",
+   "days_per_year",
+   "after_months",
+   "active"
+  ],
+  "group": "HRA",
+  "where": null,
+  "order": null
+ },
+ "hr_appraisal": {
+  "title": "Hr appraisal",
+  "fields": [
+   {
+    "n": "person_id",
+    "t": "ref",
+    "l": "Person",
+    "ref": "hr_person",
+    "req": true
+   },
+   {
+    "n": "period_from",
+    "t": "date",
+    "l": "Period from"
+   },
+   {
+    "n": "period_to",
+    "t": "date",
+    "l": "Period to"
+   },
+   {
+    "n": "position",
+    "t": "text",
+    "l": "Position"
+   },
+   {
+    "n": "overall",
+    "t": "num",
+    "l": "Overall"
+   },
+   {
+    "n": "strengths",
+    "t": "text",
+    "l": "Strengths"
+   },
+   {
+    "n": "development",
+    "t": "text",
+    "l": "Development"
+   },
+   {
+    "n": "rater",
+    "t": "text",
+    "l": "Rater"
+   },
+   {
+    "n": "reviewer",
+    "t": "text",
+    "l": "Reviewer"
+   },
+   {
+    "n": "acknowledged_on",
+    "t": "date",
+    "l": "Acknowledged on"
+   },
+   {
+    "n": "ap_state",
+    "t": "text",
+    "l": "Ap state"
+   }
+  ],
+  "label": "person_id",
+  "uniq": [],
+  "cols": [
+   "person_id",
+   "period_from",
+   "period_to",
+   "position",
+   "overall",
+   "strengths"
+  ],
+  "group": "HRA",
+  "where": null,
+  "order": null
+ },
+ "haul_route": {
+  "title": "Haul route",
+  "fields": [
+   {
+    "n": "source_kind",
+    "t": "text",
+    "l": "Source kind",
+    "req": true
+   },
+   {
+    "n": "dest_kind",
+    "t": "text",
+    "l": "Dest kind"
+   },
+   {
+    "n": "distance_km",
+    "t": "num",
+    "l": "Distance km"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "source_kind",
+  "uniq": [],
+  "cols": [
+   "source_kind",
+   "dest_kind",
+   "distance_km",
+   "active"
+  ],
+  "group": "MPD",
+  "where": null,
+  "order": null
+ },
+ "hr_op_hours": {
+  "title": "Hr op hours",
+  "fields": [
+   {
+    "n": "person_id",
+    "t": "ref",
+    "l": "Person",
+    "ref": "hr_person",
+    "req": true
+   },
+   {
+    "n": "work_date",
+    "t": "date",
+    "l": "Work date"
+   },
+   {
+    "n": "shift",
+    "t": "text",
+    "l": "Shift"
+   },
+   {
+    "n": "unit_id",
+    "t": "ref",
+    "l": "Unit",
+    "ref": "equipment_unit"
+   },
+   {
+    "n": "equip_type",
+    "t": "text",
+    "l": "Equip type"
+   },
+   {
+    "n": "activity",
+    "t": "text",
+    "l": "Activity"
+   },
+   {
+    "n": "hours",
+    "t": "num",
+    "l": "Hours"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "person_id",
+  "uniq": [],
+  "cols": [
+   "person_id",
+   "work_date",
+   "shift",
+   "unit_id",
+   "equip_type",
+   "activity"
+  ],
+  "group": "HRA",
+  "where": null,
+  "order": null
+ },
+ "field_def": {
+  "title": "Fields",
+  "fields": [
+   {
+    "n": "tbl",
+    "t": "text",
+    "l": "Table",
+    "req": true
+   },
+   {
+    "n": "key",
+    "t": "text",
+    "l": "Key",
+    "req": true
+   },
+   {
+    "n": "label",
+    "t": "text",
+    "l": "Field name"
+   },
+   {
+    "n": "type",
+    "t": "sel",
+    "l": "Type",
+    "opts": [
+     "text",
+     "num",
+     "int",
+     "date",
+     "bool",
+     "sel"
+    ]
+   },
+   {
+    "n": "opts",
+    "t": "text",
+    "l": "Choices (comma-separated)"
+   },
+   {
+    "n": "hidden",
+    "t": "bool",
+    "l": "Hidden",
+    "d": false
+   }
+  ],
+  "label": "label",
+  "uniq": [
+   "tbl",
+   "key"
+  ],
+  "cols": [
+   "tbl",
+   "label",
+   "type"
+  ],
+  "group": "System",
   "where": null,
   "order": null
  }

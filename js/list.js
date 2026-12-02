@@ -1,5 +1,7 @@
 // A searchable list for any table, with add, edit, delete and Excel import.
 import { SCHEMA } from "./schema.js";
+import { S as SC } from "./fields.js";
+import { fieldsSheet } from "./fieldsui.js";
 import * as DB from "./db.js";
 import { h, btn, toast, confirmBox } from "./ui.js";
 import { formSheet, show } from "./forms.js";
@@ -21,10 +23,13 @@ export async function remove(t, row, after) {
 }
 /** opts: { rows(): list, cols, defaults, form: {hide,...}, imp: {rows,note}, extra: [buttons], canDelete } */
 export function listView(t, opts = {}) {
-  const S = SCHEMA[t], fields = (opts.cols || S.cols).map((c) => S.fields.find((f) => f.n === c)).filter(Boolean), root = h("div", { class: "list" });
+  const S = SCHEMA[t], root = h("div", { class: "list" });
+  const colsNow = () => { const s = SC(t); return (opts.cols ? [...opts.cols.filter((c) => s.fields.some((f) => f.n === c)), ...s.fields.filter((f) => f.custom).slice(0, 2).map((f) => f.n)] : s.cols).map((c) => s.fields.find((f) => f.n === c)).filter(Boolean); };
+  let fields = colsNow();
   const q = h("input", { type: "search", placeholder: "Search…", class: "search" });
   const body = h("div", { class: "tbl" });
   const draw = () => {
+    fields = colsNow();
     const term = q.value.trim().toLowerCase();
     const rows = (opts.rows ? opts.rows() : DB.live(t)).filter((r) => !term || fields.some((f) => show(t, f, r).toLowerCase().includes(term)));
     const sorted = opts.sort ? rows.sort(opts.sort) : rows.sort((a, b) => labelOf(t, a).localeCompare(labelOf(t, b), undefined, { numeric: true }));
@@ -39,6 +44,6 @@ export function listView(t, opts = {}) {
   const unsub = DB.subscribe((x) => { if (!root.isConnected) return unsub(); if (x === t) draw(); });
   const nb = btn("+ New", () => formSheet(t, null, { ...(opts.form || {}), defaults: opts.defaults?.(), onSaved: draw, next: opts.next }), "primary"); nb.setAttribute("data-new", "");
   root.append(h("div", { class: "bar" }, q, nb,
-    opts.imp === false ? null : btn("Excel", () => importSheet(t, { ...(opts.imp || {}), after: draw })), ...(opts.extra || [])), body);
+    btn("Fields", () => fieldsSheet(t, draw)), opts.imp === false ? null : btn("Excel", () => importSheet(t, { ...(opts.imp || {}), after: draw })), ...(opts.extra || [])), body);
   draw(); return root;
 }

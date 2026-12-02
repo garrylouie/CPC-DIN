@@ -1,6 +1,7 @@
 // Background sync: push the outbox, pull what changed. Local edits are never lost: a rejected row stays flagged until it is fixed.
 import { SUPABASE_URL as URL, SUPABASE_KEY as KEY } from "./config.js";
 import { SCHEMA } from "./schema.js";
+import { extraOf } from "./fields.js";
 import * as DB from "./db.js";
 import * as Auth from "./auth.js";
 export const status = { pending: 0, failed: 0, last: null, error: null, busy: false };
@@ -11,7 +12,7 @@ async function api(path, opts = {}) {
   const tok = await Auth.token();
   return fetch(URL + path, { ...opts, headers: { apikey: KEY, Authorization: `Bearer ${tok}`, "Content-Type": "application/json", ...(opts.headers || {}) } });
 }
-const payload = (t, r) => { const o = { id: r.id, edited_at: r.edited_at, deleted_at: r.deleted_at || null }; for (const f of SCHEMA[t].fields) o[f.n] = r[f.n] ?? null; return o; };
+const payload = (t, r) => { const o = { id: r.id, edited_at: r.edited_at, deleted_at: r.deleted_at || null }; for (const f of SCHEMA[t].fields) o[f.n] = r[f.n] ?? null; o.extra = extraOf(r); return o; };
 async function post(t, rows) {
   return api(`/rest/v1/${t}?on_conflict=id`, { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows) });
 }
@@ -34,8 +35,8 @@ async function push() {
     }
   }
 }
-async function pull() {
-  for (const t of DB.TABLES) {
+async function pullOne(t) {
+  {
     let cur = await DB.metaGet("cur:" + t);
     for (;;) {
       const q = `/rest/v1/${t}?select=*&order=updated_at.asc&limit=1000` + (cur ? `&updated_at=gt.${encodeURIComponent(new Date(Date.parse(cur) - OVERLAP).toISOString())}` : "");
@@ -51,6 +52,7 @@ async function pull() {
     if (cur) await DB.metaSet("cur:" + t, cur);
   }
 }
+async function pull() { for (let i = 0; i < DB.TABLES.length; i += 8) await Promise.all(DB.TABLES.slice(i, i + 8).map(pullOne)); }   // 57 tables: eight at a time
 export async function counts() { const o = await DB.outboxAll(); status.pending = o.filter((x) => !x.failed).length; status.failed = o.filter((x) => x.failed).length; emit(); return o; }
 let timer = null;
 export const kick = () => { clearTimeout(timer); timer = setTimeout(run, 1200); };

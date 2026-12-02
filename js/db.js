@@ -53,7 +53,8 @@ export const metaSet = (k, v) => req(tx("meta", "readwrite").put({ k, v }));
 export async function applyServer(t, rows) {
   const pend = new Set((await outboxAll()).filter((o) => o.table === t).map((o) => o.id));
   const s = tx(t, "readwrite"); let n = 0;
-  for (const r of rows) {
+  for (let r of rows) {
+    if (r.extra && typeof r.extra === "object") { const { extra, ...rest } = r; r = { ...rest, ...extra }; } else delete r.extra;
     const mine = cache[t].get(r.id);
     if (mine && pend.has(r.id) && mine.edited_at > r.edited_at) continue;
     cache[t].set(r.id, r); s.put(r); n++;

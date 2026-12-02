@@ -52,11 +52,16 @@ export function production(root) {
       imp: { rows: Array.from({ length: 12 }, (_, i) => ({ period: `2026-${String(i + 1).padStart(2, "0")}` })), note: "Month must be YYYY-MM. Give a mining area or a tenement, or leave both blank for a site total." } })));
 }
 
-const MASTER = ["equipment_unit", "mining_area", "tenement", "stock_pile", "dump", "truck_factor"];
+const DEPTS = [["Master data", "Core"], ["Shared", "Shared"], ["SMD", "SMD"], ["MPD", "MPD"], ["EMD", "EMD"], ["SCM", "SCM"], ["HRA", "HRA"], ["ENV and MPE", "ENV / MPE"]];
+const inGroup = (g) => Object.keys(SCHEMA).filter((n) => SCHEMA[n].group === g);
 export function master(root) {
-  const t = pref("master", MASTER[0]), tabs = h("div", { class: "tabs" }, MASTER.map((m) => h("button", { class: m === t ? "on" : "", onclick: () => { setPref("master", m); root.replaceChildren(); master(root); } }, SCHEMA[m].title)));
-  const imp = { equipment_unit: "Truck class links a truck to its WMT and BCM per trip (Truck factors).", truck_factor: "One row per truck class and material." }[t];
-  root.append(card("Master data", tabs, listView(t, { imp: { note: imp } })));
+  let g = pref("mgroup", "Master data"); if (!inGroup(g).length) g = "Master data";
+  const names = inGroup(g); let t = pref("master", names[0]); if (!names.includes(t)) t = names[0];
+  const redraw = () => { root.replaceChildren(); master(root); };
+  const gtabs = h("div", { class: "tabs" }, DEPTS.map(([k, l]) => h("button", { class: k === g ? "on" : "", onclick: () => { setPref("mgroup", k); setPref("master", inGroup(k)[0]); redraw(); } }, l)));
+  const ttabs = h("div", { class: "tabs sub" }, names.map((m) => h("button", { class: m === t ? "on" : "", onclick: () => { setPref("master", m); redraw(); } }, SCHEMA[m].title)));
+  const imp = { equipment_unit: "Equipment Model links a truck to its WMT and BCM per trip (Truck factors).", truck_factor: "One row per truck model and material. The model must match the Equipment model." }[t];
+  root.append(card("Master data", gtabs, ttabs, listView(t, { imp: { note: imp } })));
 }
 
 export function more(root, go, signOut) {

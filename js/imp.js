@@ -1,5 +1,6 @@
 // Excel templates and import for every table, driven by the schema. Rows are checked with the same rules as the entry forms.
 import { SCHEMA } from "./schema.js";
+import { S as SC } from "./fields.js";
 import * as DB from "./db.js";
 import { h, sheet, toast, btn } from "./ui.js";
 import { cap, isNum, validDate } from "./util.js";
@@ -19,7 +20,7 @@ const typeText = { text: "Text", num: "Number", int: "Whole number", date: "Date
 
 /** opts: { rows: [{field: value}], note } */
 export async function template(t, opts = {}) {
-  const X = await xl(), S = SCHEMA[t], fs = S.fields.filter((f) => !(opts.skip || []).includes(f.n));
+  const X = await xl(), S = SC(t), fs = S.fields.filter((f) => !(opts.skip || []).includes(f.n));
   const wb = new X.Workbook(), ws = wb.addWorksheet("Data"), how = wb.addWorksheet("How to fill this in"), ls = wb.addWorksheet("Lists", { state: "hidden" });
   ws.addRow(fs.map((f) => f.l)); ws.views = [{ state: "frozen", ySplit: 1 }];
   fs.forEach((f, i) => { const c = ws.getCell(1, i + 1); c.font = { bold: true }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: f.req ? "FFFFE8A3" : "FFE6EAF2" } }; ws.getColumn(i + 1).width = Math.max(14, f.l.length + 4); });
@@ -58,7 +59,7 @@ function conv(f, raw) {
   return { v: s };
 }
 export async function parse(t, file) {
-  const X = await xl(), S = SCHEMA[t], wb = new X.Workbook(); await wb.xlsx.load(await file.arrayBuffer());
+  const X = await xl(), S = SC(t), wb = new X.Workbook(); await wb.xlsx.load(await file.arrayBuffer());
   const ws = wb.getWorksheet("Data") || wb.worksheets[0], hdr = ws.getRow(1), map = {}, unknown = [];
   hdr.eachCell((c, i) => { const k = norm(cellVal(c)); const f = S.fields.find((x) => norm(x.l) === k || norm(x.n) === k); if (f) map[i] = f; else if (k) unknown.push(String(cellVal(c))); });
   const key = (v) => S.uniq.map((k) => String(v[k] ?? "").trim().toLowerCase()).join("|");
@@ -85,12 +86,12 @@ export async function parse(t, file) {
   return { rows, unknown, missing: S.fields.filter((f) => f.req && !Object.values(map).includes(f) && f.t !== "bool").map((f) => f.l) };
 }
 export async function commit(t, rows) {
-  const S = SCHEMA[t];
+  const S = SC(t);
   await DB.saveMany(t, rows.map((r) => [Object.fromEntries(S.fields.map((f) => [f.n, r.vals[f.n] ?? null])), r.existing]));
 }
 /** the "Import from Excel" sheet. opts: { rows, note, skip, after } */
 export function importSheet(t, opts = {}) {
-  const S = SCHEMA[t], out = h("div", {});
+  const S = SC(t), out = h("div", {});
   const file = h("input", { type: "file", accept: ".xlsx", onchange: async () => {
     if (!file.files[0]) return;
     out.replaceChildren(h("p", { class: "muted" }, "Checking…"));

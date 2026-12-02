@@ -45,3 +45,7 @@ tbody tr { cursor:pointer; } tbody tr:hover { background:#f6f8fc; } tr.dim td { 
 .login { flex:1; min-height:100%; display:flex; align-items:center; justify-content:center; padding:20px; background:var(--nav); width:100%; }
 .login .box { background:#fff; border-radius:16px; padding:24px; width:100%; max-width:340px; display:flex; flex-direction:column; gap:10px; text-align:center; }
 .login img { width:64px; margin:0 auto; } .login h1 { margin:0; } .login input { padding:11px; border:1px solid var(--line); border-radius:8px; font-size:16px; }
+
+.tabs.sub{margin-top:-4px}.tabs.sub button{font-size:.85em;opacity:.9}
+.frow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line,#ddd)}
+.fields{max-height:40vh;overflow:auto;margin-bottom:8px}
