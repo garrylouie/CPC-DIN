@@ -5,6 +5,7 @@ import * as Sync from "./sync.js";
 import * as Auth from "./auth.js";
 import { h, card, btn, chip, toast, sheet, confirmBox } from "./ui.js";
 import { listView } from "./list.js";
+import { S as SC } from "./fields.js";
 import { formSheet, show } from "./forms.js";
 import { importSheet } from "./imp.js";
 import { labelOf } from "./rules.js";
@@ -19,7 +20,7 @@ export function home(root, go) {
     h("div", { class: "tiles" }, btn("New trip ticket", () => { go("tickets"); setTimeout(() => document.querySelector("[data-new]")?.click(), 50); }, "primary big"),
       btn("Tickets", () => go("tickets"), "big"), btn("Monthly production", () => go("production"), "big"), btn("Master data", () => go("master"), "big")));
   const setup = ["equipment_unit", "mining_area", "stock_pile"].filter((x) => !DB.live(x).length);
-  if (setup.length) root.append(card("Set up first", h("p", {}, "Trip tickets need these registers. Import or add them under Master data: "), h("p", {}, h("b", {}, setup.map((x) => SCHEMA[x].title).join(", ")))));
+  if (setup.length) root.append(card("Set up first", h("p", {}, "Trip tickets need these registers. Import or add them under Master data: "), h("p", {}, h("b", {}, setup.map((x) => SC(x).title).join(", ")))));
 }
 
 export function tickets(root) {
@@ -57,25 +58,46 @@ const OFF = new Set(["shift_lineup", "shift_log", "shift_lock"]);   // set aside
 // A deleted table is only taken out of Master data (a marker row in field_def); the server table itself stays, so it can be restored.
 const removedDef = (t) => DB.live("field_def").find((d) => d.tbl === t && d.key === "__removed");
 const isRemoved = (t) => !!removedDef(t);
-const inGroup = (g) => Object.keys(SCHEMA).filter((n) => SCHEMA[n].group === g && !OFF.has(n) && !isRemoved(n));
+const isSpare = (n) => /^user_table_/.test(n);
+const inGroup = (g) => Object.keys(SCHEMA).filter((n) => SC(n).group === g && !OFF.has(n) && !isRemoved(n));
 const isAdmin = () => Auth.role() === "admin";
+/** admin: add a table (claims a free slot) or rename / move an existing one */
+function tableSheet(t, g, redraw) {
+  const cur = t ? SC(t) : null, name = h("input", { type: "text", value: cur?.title || "", placeholder: "Table name" });
+  const dept = h("select", {}, DEPTS.map(([k, l]) => h("option", { value: k, selected: k === (cur?.group || g) }, l)));
+  const body = h("div", { class: "form" }, h("label", { class: "fld" }, h("span", {}, "Table name"), name), h("label", { class: "fld" }, h("span", {}, "Department"), dept),
+    t ? null : h("p", { class: "muted" }, "A new table starts with a Name and Active field. Use Fields to add more."));
+  return sheet(t ? "Rename table" : "Add table", body, [{ label: "Cancel", onclick: (c) => c() }, { label: "Save", cls: "primary", onclick: async (close) => {
+    const title = name.value.trim(); if (!title) return toast("Enter a table name", true);
+    const clash = Object.keys(SCHEMA).some((n) => n !== t && !isRemoved(n) && !OFF.has(n) && (isSpare(n) ? SC(n).claimed : true) && SC(n).title.toLowerCase() === title.toLowerCase());
+    if (clash) return toast("A table with that name already exists", true);
+    let id = t;
+    if (!id) { id = Object.keys(SCHEMA).filter(isSpare).find((n) => !SC(n).claimed); if (!id) return toast("All 12 custom slots are used. Delete an unused custom table first.", true); }
+    const ex = DB.live("field_def").find((d) => d.tbl === id && d.key === "__table");
+    await DB.save("field_def", { tbl: id, key: "__table", label: title, opts: dept.value, hidden: false }, ex || null);
+    setPref("mgroup", dept.value); setPref("master", id); close(); toast(t ? "Table renamed" : "Table added"); redraw();
+  } }]);
+}
 export function master(root) {
   let g = pref("mgroup", "Master data"); if (!inGroup(g).length) g = "Master data";
   const names = inGroup(g); let t = pref("master", names[0]); if (!names.includes(t)) t = names[0];
   const redraw = () => { root.replaceChildren(); master(root); };
   const gtabs = h("div", { class: "tabs" }, DEPTS.map(([k, l]) => h("button", { class: k === g ? "on" : "", onclick: () => { setPref("mgroup", k); setPref("master", inGroup(k)[0]); redraw(); } }, l)));
-  const ttabs = h("div", { class: "tabs sub" }, names.map((m) => h("button", { class: m === t ? "on" : "", onclick: () => { setPref("master", m); redraw(); } }, SCHEMA[m].title)));
+  const ttabs = h("div", { class: "tabs sub" }, names.map((m) => h("button", { class: m === t ? "on" : "", onclick: () => { setPref("master", m); redraw(); } }, SC(m).title)));
   const imp = !t ? null : { equipment_unit: "Equipment Model links a truck to its WMT and BCM per trip (Truck factors).", truck_factor: "One row per truck model and material. The model must match the Equipment model." }[t];
   const admin = !isAdmin() ? null : h("div", { class: "row", style: "gap:8px;margin:6px 0;flex-wrap:wrap" },
+    btn("Add table", () => tableSheet(null, g, redraw)),
+    !t ? null : btn("Rename table", () => tableSheet(t, g, redraw)),
     !t ? null : btn("Delete this table", async () => {
       const n = DB.live(t).length;
-      if (!(await confirmBox(`Delete the table "${SCHEMA[t].title}"${n ? ` and its ${n} row${n > 1 ? "s" : ""}` : ""}? It disappears from Master data. Anything that uses it will show blanks. You can bring the table back later, but not its rows.`, "Delete table"))) return;
+      if (!(await confirmBox(`Delete the table "${SC(t).title}"${n ? ` and its ${n} row${n > 1 ? "s" : ""}` : ""}? It disappears from Master data. Anything that uses it will show blanks. ${isSpare(t) ? "This cannot be undone." : "You can bring the table back later, but not its rows."}`, "Delete table"))) return;
       for (const r of DB.live(t)) await DB.softDelete(t, r);
-      await DB.save("field_def", { tbl: t, key: "__removed", label: "__removed", hidden: true }, removedDef(t) || null);
+      if (isSpare(t)) for (const d of DB.live("field_def").filter((x) => x.tbl === t)) await DB.softDelete("field_def", d);   // frees the slot
+      else await DB.save("field_def", { tbl: t, key: "__removed", label: "__removed", hidden: true }, removedDef(t) || null);
       setPref("master", ""); toast("Table deleted"); redraw();
     }, "danger"),
-    (() => { const gone = Object.keys(SCHEMA).filter((n) => SCHEMA[n].group === g && isRemoved(n));
-      return gone.length ? h("span", { class: "row", style: "gap:6px;align-items:center" }, h("span", { class: "muted" }, "Deleted tables:"), gone.map((n) => btn(`Restore ${SCHEMA[n].title}`, async () => { await DB.softDelete("field_def", removedDef(n)); toast("Table restored"); redraw(); }))) : null; })());
+    (() => { const gone = Object.keys(SCHEMA).filter((n) => SC(n).group === g && isRemoved(n));
+      return gone.length ? h("span", { class: "row", style: "gap:6px;align-items:center" }, h("span", { class: "muted" }, "Deleted tables:"), gone.map((n) => btn(`Restore ${SC(n).title}`, async () => { await DB.softDelete("field_def", removedDef(n)); toast("Table restored"); redraw(); }))) : null; })());
   root.append(card("Master data", gtabs, ttabs, admin, names.length ? listView(t, { imp: { note: imp } }) : h("p", { class: "muted" }, "No tables in this department.")));
 }
 
@@ -86,7 +108,7 @@ export function more(root, go, signOut) {
     box.replaceChildren(h("div", { class: "kv" }, h("div", {}, h("span", {}, "Signed in as"), h("b", {}, Auth.session()?.user?.email || "–")), h("div", {}, h("span", {}, "Role"), h("b", {}, cap(Auth.role() || "–"))),
       h("div", {}, h("span", {}, "Waiting to send"), h("b", {}, String(st.pending))), h("div", {}, h("span", {}, "Last sync"), h("b", {}, st.last ? st.last.toLocaleTimeString() : "–")), h("div", {}, h("span", {}, "Version"), h("b", {}, VERSION))),
       st.error ? h("p", { class: "badtxt" }, st.error) : null,
-      failed.length ? h("div", { class: "errs" }, h("b", {}, `${failed.length} entr${failed.length > 1 ? "ies" : "y"} the server refused:`), failed.slice(0, 10).map((x) => h("div", {}, `${SCHEMA[x.table].title}: ${labelOf(x.table, DB.get(x.table, x.id)) || x.id} — ${x.err}`)), btn("Try again", async () => { await Sync.retryFailed(); draw(); })) : null,
+      failed.length ? h("div", { class: "errs" }, h("b", {}, `${failed.length} entr${failed.length > 1 ? "ies" : "y"} the server refused:`), failed.slice(0, 10).map((x) => h("div", {}, `${SC(x.table).title}: ${labelOf(x.table, DB.get(x.table, x.id)) || x.id} — ${x.err}`)), btn("Try again", async () => { await Sync.retryFailed(); draw(); })) : null,
       h("div", { class: "bar" }, btn("Sync now", async () => { await Sync.run(); draw(); }), btn("Check for update", async () => { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); toast("Checked. A new version loads by itself."); }), btn("Sign out", signOut, "danger")));
   };
   root.append(card("Account and sync", box)); draw();

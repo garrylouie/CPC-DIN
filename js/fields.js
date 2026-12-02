@@ -22,7 +22,8 @@ export function S(t) {
   let cols = cs.length ? [...cs.filter((c) => fields.some((f) => f.n === c)), ...fresh] : [...base.cols.filter((c) => fields.some((f) => f.n === c)), ...custom.map((f) => f.n)];
   const pos = (n) => fields.findIndex((f) => f.n === n);
   if (ord.length) cols.sort((a, b) => pos(a) - pos(b));      // list columns follow the field order
-  const out = { ...base, ordered: ord.length > 0, fields, cols, colsSet: cs.length > 0, hiddenKeys: hidden };
+  const tm = meta("__table");                       // admin-set name and department (also how a spare slot is claimed)
+  const out = { ...base, ...(tm ? { title: tm.label || base.title, group: tm.opts || base.group, claimed: true } : {}), ordered: ord.length > 0, fields, cols, colsSet: cs.length > 0, hiddenKeys: hidden };
   memo.set(t, out); return out;
 }
 export const extraOf = (r) => Object.fromEntries(Object.entries(r).filter(([k, v]) => k.startsWith(XP) && v !== undefined));

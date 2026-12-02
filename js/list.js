@@ -31,7 +31,7 @@ export async function removeMany(t, rows, after) {
 }
 /** opts: { rows(): list, cols, defaults, form: {hide,...}, imp: {rows,note}, extra: [buttons], canDelete } */
 export function listView(t, opts = {}) {
-  const S = SCHEMA[t], root = h("div", { class: "list" }), sel = new Set();
+  const S = SC(t), root = h("div", { class: "list" }), sel = new Set();
   const colsNow = () => { const s = SC(t); return (opts.cols && !s.colsSet && !s.ordered ? [...opts.cols.filter((c) => s.fields.some((f) => f.n === c)), ...s.fields.filter((f) => f.custom).map((f) => f.n)] : s.cols).map((c) => s.fields.find((f) => f.n === c)).filter(Boolean); };
   let fields = colsNow();
   const q = h("input", { type: "search", placeholder: "Search…", class: "search" });

@@ -57,5 +57,5 @@ export function fieldsSheet(t, onChange) {
       h("h4", {}, "Add a field"), h("div", { class: "form" }, nm, ty, op, btn("Add field", add, "primary")));
   };
   draw();
-  return sheet(`Fields · ${SCHEMA[t].title}`, body, [{ label: "Done", cls: "primary", onclick: (c) => c() }]);
+  return sheet(`Fields · ${S(t).title}`, body, [{ label: "Done", cls: "primary", onclick: (c) => c() }]);
 }

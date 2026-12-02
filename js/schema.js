@@ -3857,5 +3857,317 @@ export const SCHEMA = {
   "group": "System",
   "where": null,
   "order": null
+ },
+ "user_table_01": {
+  "title": "Custom table 01",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [],
+  "cols": [
+   "name",
+   "active"
+  ],
+  "group": "Spare",
+  "where": null,
+  "order": null
+ },
+ "user_table_02": {
+  "title": "Custom table 02",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [],
+  "cols": [
+   "name",
+   "active"
+  ],
+  "group": "Spare",
+  "where": null,
+  "order": null
+ },
+ "user_table_03": {
+  "title": "Custom table 03",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [],
+  "cols": [
+   "name",
+   "active"
+  ],
+  "group": "Spare",
+  "where": null,
+  "order": null
+ },
+ "user_table_04": {
+  "title": "Custom table 04",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [],
+  "cols": [
+   "name",
+   "active"
+  ],
+  "group": "Spare",
+  "where": null,
+  "order": null
+ },
+ "user_table_05": {
+  "title": "Custom table 05",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [],
+  "cols": [
+   "name",
+   "active"
+  ],
+  "group": "Spare",
+  "where": null,
+  "order": null
+ },
+ "user_table_06": {
+  "title": "Custom table 06",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [],
+  "cols": [
+   "name",
+   "active"
+  ],
+  "group": "Spare",
+  "where": null,
+  "order": null
+ },
+ "user_table_07": {
+  "title": "Custom table 07",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [],
+  "cols": [
+   "name",
+   "active"
+  ],
+  "group": "Spare",
+  "where": null,
+  "order": null
+ },
+ "user_table_08": {
+  "title": "Custom table 08",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [],
+  "cols": [
+   "name",
+   "active"
+  ],
+  "group": "Spare",
+  "where": null,
+  "order": null
+ },
+ "user_table_09": {
+  "title": "Custom table 09",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [],
+  "cols": [
+   "name",
+   "active"
+  ],
+  "group": "Spare",
+  "where": null,
+  "order": null
+ },
+ "user_table_10": {
+  "title": "Custom table 10",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [],
+  "cols": [
+   "name",
+   "active"
+  ],
+  "group": "Spare",
+  "where": null,
+  "order": null
+ },
+ "user_table_11": {
+  "title": "Custom table 11",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [],
+  "cols": [
+   "name",
+   "active"
+  ],
+  "group": "Spare",
+  "where": null,
+  "order": null
+ },
+ "user_table_12": {
+  "title": "Custom table 12",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [],
+  "cols": [
+   "name",
+   "active"
+  ],
+  "group": "Spare",
+  "where": null,
+  "order": null
  }
 };
