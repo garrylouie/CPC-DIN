@@ -1728,8 +1728,22 @@ export const SCHEMA = {
    },
    {
     "n": "milestone",
-    "t": "text",
-    "l": "Milestone"
+    "t": "sel",
+    "l": "Milestone",
+    "opts": [
+     "Arrived at Pilot Station",
+     "Notice of Readiness Tendered",
+     "1st Notice of Readiness Tendered (Pilot Station)",
+     "2nd Notice of Readiness Tendered",
+     "2nd Notice of Readiness Tendered (Loading Anchorage)",
+     "Notice of Readiness Accepted",
+     "Arrived at Loading Position / Anchored",
+     "Laytime Commenced",
+     "Commenced Loading",
+     "Completed Loading",
+     "Laytime Completed",
+     "Vessel Sailed"
+    ]
    },
    {
     "n": "holds_cranes",

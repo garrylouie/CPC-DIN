@@ -124,6 +124,12 @@ export function check(t, v, self) {
     const c = DB.get("activity_category", v.category_id);
     if (c && isNum(v.factor) && c.default_factor != null && +v.factor !== +c.default_factor && empty(v.factor_change_reason)) e.factor_change_reason = `Say why the factor is not ${c.default_factor}`;
     if (!e.event_time && v.event_time && String(v.event_time).slice(0, 10) > today()) e.event_time = "Time is in the future";
+    const sibs = DB.live("sof_event").filter((r) => r.id !== self?.id && r.id !== v.id && r.nomination_id === v.nomination_id);
+    if (["Laytime Commenced", "Laytime Completed"].includes(v.milestone) && sibs.some((r) => r.milestone === v.milestone)) e.milestone = `This shipment already has a ${v.milestone} event. Only one is allowed: change or delete the other one first.`;
+    if (v.event_time && v.event_end && !e.event_end) {
+      const hit = sibs.find((r) => r.event_time && r.event_end && String(r.event_time).slice(0, 16) < String(v.event_end).slice(0, 16) && String(v.event_time).slice(0, 16) < String(r.event_end).slice(0, 16));
+      if (hit) e.event_end = `Overlaps another period: ${String(hit.event_time).slice(0, 16).replace("T", " ")} to ${String(hit.event_end).slice(11, 16)} (${String(hit.description || "").slice(0, 40)}). Periods must not overlap.`;
+    }
   }
   if (t === "lct_trip") {
     const seq = ["arrival_causeway", "loading_start", "loading_end", "departure_causeway", "alongside_mv", "unloading_start", "unloading_end", "cast_off", "return_arrival"];
