@@ -69,6 +69,7 @@ const OFF = new Set(["shift_lineup", "shift_log", "shift_lock"]);   // set aside
 // A deleted table is only taken out of Master data (a marker row in field_def); the server table itself stays, so it can be restored.
 const removedDef = (t) => DB.live("field_def").find((d) => d.tbl === t && d.key === "__removed");
 const isRemoved = (t) => !!removedDef(t);
+const isPurged = (t) => /\bpurged\b/.test(removedDef(t)?.flags || "");   // permanently deleted: no restore, never shown again
 const isSpare = (n) => /^user_table_/.test(n);
 const inGroup = (g) => Object.keys(SCHEMA).filter((n) => SC(n).group === g && !OFF.has(n) && !isRemoved(n));
 const isAdmin = () => Auth.role() === "admin";
@@ -108,8 +109,14 @@ export function master(root) {
       else await DB.save("field_def", { tbl: t, key: "__removed", label: "__removed", hidden: true }, removedDef(t) || null);
       setPref("master", ""); toast("Table deleted"); redraw();
     }, "danger"),
-    (() => { const gone = Object.keys(SCHEMA).filter((n) => SC(n).group === g && isRemoved(n));
-      return gone.length ? h("span", { class: "row", style: "gap:6px;align-items:center" }, h("span", { class: "muted" }, "Deleted tables:"), gone.map((n) => btn(`Restore ${SC(n).title}`, async () => { await DB.softDelete("field_def", removedDef(n)); toast("Table restored"); redraw(); }))) : null; })());
+    (() => { const gone = Object.keys(SCHEMA).filter((n) => SC(n).group === g && isRemoved(n) && !isPurged(n));
+      return gone.length ? h("span", { class: "row", style: "gap:6px;align-items:center;flex-wrap:wrap" }, h("span", { class: "muted" }, "Deleted tables:"), gone.map((n) => h("span", { class: "row", style: "gap:4px" },
+        btn(`Restore ${SC(n).title}`, async () => { await DB.softDelete("field_def", removedDef(n)); toast("Table restored"); redraw(); }),
+        btn("Delete permanently", async () => {
+          if (!(await confirmBox(`Delete "${SC(n).title}" permanently? It leaves this list for good and its added fields and layout are removed. This cannot be undone.`, "Delete permanently"))) return;
+          for (const d of DB.live("field_def").filter((x) => x.tbl === n && x.key !== "__removed")) await DB.softDelete("field_def", d);
+          await DB.save("field_def", { label: "__removed", hidden: true, flags: "purged" }, removedDef(n)); toast("Table deleted permanently"); redraw();
+        }, "danger")))) : null; })());
   root.append(card("Master data", gtabs, ttabs, admin, names.length ? listView(t, { imp: { note: imp } }) : h("p", { class: "muted" }, "No tables in this department.")));
 }
 
