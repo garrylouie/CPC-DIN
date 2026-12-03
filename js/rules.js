@@ -87,6 +87,11 @@ export function derive(t, v) {
   }
   if (t === "sof_event" && !isNum(o.factor)) { const c = DB.get("activity_category", o.category_id); if (c && c.default_factor != null) o.factor = c.default_factor; }
   if (t === "lct_trip" && empty(o.trip_date) && o.loading_start) o.trip_date = String(o.loading_start).slice(0, 10);
+  if (t === "mpd_production") {      // limonite and saprolite add up from the pit routes when given
+    const L = ["lim_pit_my_wmt", "lim_pit_sy_wmt", "lim_pit_lct_wmt"], S = ["sap_pit_my_wmt", "sap_pit_sy_wmt", "sap_pit_lct_wmt"];
+    if (L.some((k) => isNum(o[k])) && empty(o.limonite_wmt)) o.limonite_wmt = sum(o, L);
+    if (S.some((k) => isNum(o[k])) && empty(o.saprolite_wmt)) o.saprolite_wmt = sum(o, S);
+  }
   if (t === "mpd_production" && CLASSES.some((k) => isNum(o[k])) && empty(o.ore_wmt)) o.ore_wmt = sum(o, CLASSES);
   return o;
 }
@@ -177,6 +182,9 @@ export function check(t, v, self) {
     const cls = sum(v, CLASSES);
     if (!e.ore_wmt && cls > 0 && isNum(v.ore_wmt) && Math.abs(+v.ore_wmt - cls) > 0.01 * Math.max(cls, 1)) e.ore_wmt = `Does not match the classes (${Math.round(cls).toLocaleString()})`;
     if (![v.ore_wmt, v.waste_wmt, v.topsoil_wmt].some(isNum) && cls === 0) e.ore_wmt = "Enter ore, waste or topsoil";
+    for (const [tot, parts, lab] of [["limonite_wmt", ["lim_pit_my_wmt", "lim_pit_sy_wmt", "lim_pit_lct_wmt"], "limonite"], ["saprolite_wmt", ["sap_pit_my_wmt", "sap_pit_sy_wmt", "sap_pit_lct_wmt"], "saprolite"]]) {
+      const s = sum(v, parts); if (!e[tot] && parts.some((k) => isNum(v[k])) && isNum(v[tot]) && Math.abs(+v[tot] - s) > 0.5) e[tot] = `Does not match the ${lab} pit routes (${Math.round(s).toLocaleString()})`;
+    }
   }
   return e;
 }

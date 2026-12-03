@@ -53,7 +53,7 @@ export function tickets(root) {
 function bookletSheet() { const c = sheet("Ticket booklets", listView("ticket_booklet", { imp: { note: "One row per booklet: first and last ticket number." } }), [{ label: "Close", onclick: (cl) => cl() }]); }
 
 export function production(root) {
-  root.append(card("Monthly production", h("p", { class: "muted" }, "One row per month and mining area (or tenement). Leave both blank for a site total. Ore total is added up from the four classes unless you type it."),
+  root.append(card("Monthly production", h("p", { class: "muted" }, "One row per month and operator (CPC, MMO), with mining area or tenement when known; leave both blank for a site total. Limonite and saprolite add up from the pit routes, and ore total from the classes, unless you type them."),
     listView("mpd_production", { sort: (a, b) => b.period.localeCompare(a.period), canDelete: true,
       imp: { rows: Array.from({ length: 12 }, (_, i) => ({ period: `2026-${String(i + 1).padStart(2, "0")}` })), note: "Month must be YYYY-MM. Give a mining area or a tenement, or leave both blank for a site total." } })));
 }

@@ -578,6 +578,12 @@ export const SCHEMA = {
     "req": true
    },
    {
+    "n": "operator_id",
+    "t": "ref",
+    "ref": "contractor",
+    "l": "Operator"
+   },
+   {
     "n": "area_id",
     "t": "ref",
     "l": "Mining area",
@@ -665,6 +671,72 @@ export const SCHEMA = {
     "min": 0
    },
    {
+    "n": "waste_trips",
+    "t": "int",
+    "l": "Waste trips",
+    "min": 0
+   },
+   {
+    "n": "lim_pit_my_wmt",
+    "t": "num",
+    "l": "Limonite pit \u2192 MY (WMT)",
+    "min": 0
+   },
+   {
+    "n": "lim_pit_sy_wmt",
+    "t": "num",
+    "l": "Limonite pit \u2192 SY (WMT)",
+    "min": 0
+   },
+   {
+    "n": "lim_pit_lct_wmt",
+    "t": "num",
+    "l": "Limonite pit \u2192 LCT (WMT)",
+    "min": 0
+   },
+   {
+    "n": "sap_pit_my_wmt",
+    "t": "num",
+    "l": "Saprolite pit \u2192 MY (WMT)",
+    "min": 0
+   },
+   {
+    "n": "sap_pit_sy_wmt",
+    "t": "num",
+    "l": "Saprolite pit \u2192 SY (WMT)",
+    "min": 0
+   },
+   {
+    "n": "sap_pit_lct_wmt",
+    "t": "num",
+    "l": "Saprolite pit \u2192 LCT (WMT)",
+    "min": 0
+   },
+   {
+    "n": "lim_sy_lct_wmt",
+    "t": "num",
+    "l": "Limonite SY \u2192 LCT (WMT)",
+    "min": 0
+   },
+   {
+    "n": "lim_my_lct_wmt",
+    "t": "num",
+    "l": "Limonite MY \u2192 LCT (WMT)",
+    "min": 0
+   },
+   {
+    "n": "sap_sy_lct_wmt",
+    "t": "num",
+    "l": "Saprolite SY \u2192 LCT (WMT)",
+    "min": 0
+   },
+   {
+    "n": "sap_my_lct_wmt",
+    "t": "num",
+    "l": "Saprolite MY \u2192 LCT (WMT)",
+    "min": 0
+   },
+   {
     "n": "remarks",
     "t": "text",
     "l": "Remarks"
@@ -674,16 +746,17 @@ export const SCHEMA = {
   "uniq": [
    "period",
    "area_id",
-   "tenement_id"
+   "tenement_id",
+   "operator_id"
   ],
   "cols": [
    "period",
-   "area_id",
-   "tenement_id",
+   "operator_id",
+   "limonite_wmt",
+   "saprolite_wmt",
    "ore_wmt",
    "waste_wmt",
-   "move_bcm",
-   "ni_pct"
+   "ore_trips"
   ],
   "group": "Production",
   "where": null,
