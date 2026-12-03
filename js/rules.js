@@ -50,6 +50,7 @@ export function derive(t, v) {
     if (f) { if (empty(o.wmt) && f.wmt != null) o.wmt = f.wmt; if (empty(o.bcm) && f.bcm != null) o.bcm = f.bcm; }
     if (o.ticket_state === "loaded" && !empty(o.time_received)) o.ticket_state = "received";
   }
+  if (t === "haul_route" && !empty(o.source) && !empty(o.destination)) o.route = `${o.source} \u2192 ${o.destination}` + (o.activity === "Compositing" ? " (compositing)" : "");
   if (t === "haul_route" && isNum(o.distance_km)) o.haul_class = +o.distance_km > 3 ? "Long haul" : "Short haul";   // Long haul > 3 km, Short haul <= 3 km
   if (t === "hauling_incentive") { const r = DB.get("haul_route", o.haul_route_id); if (r?.haul_class) o.haul_class = r.haul_class; }
   if (t === "mpd_production" && CLASSES.some((k) => isNum(o[k])) && empty(o.ore_wmt)) o.ore_wmt = sum(o, CLASSES);
@@ -84,7 +85,7 @@ export function check(t, v, self) {
     if (v.time_loaded && v.time_received && v.time_received < v.time_loaded) e.time_received = "Received before it was loaded";
   }
   if (t === "haul_route" && !Object.keys(e).length) {
-    const k = (r) => [r.source_kind, r.source, r.material, r.dest_kind, r.destination].map((x) => String(x ?? "").trim().toLowerCase()).join("|");
+    const k = (r) => [r.activity, r.source_kind, r.source, r.material, r.dest_kind, r.destination].map((x) => String(x ?? "").trim().toLowerCase()).join("|");
     if (DB.live(t).some((r) => r.id !== self?.id && k(r) === k(v))) e.destination = "This route already exists";
   }
   if (t === "hauling_incentive") {

@@ -3713,6 +3713,22 @@ export const SCHEMA = {
   "title": "Haul routes",
   "fields": [
    {
+    "n": "route",
+    "t": "text",
+    "l": "Route"
+   },
+   {
+    "n": "activity",
+    "t": "sel",
+    "l": "Activity",
+    "req": true,
+    "opts": [
+     "Hauling",
+     "Compositing"
+    ],
+    "d": "Hauling"
+   },
+   {
     "n": "source_kind",
     "t": "sel",
     "l": "Source type",
@@ -3789,14 +3805,12 @@ export const SCHEMA = {
     "d": true
    }
   ],
-  "label": "source",
+  "label": "route",
   "uniq": [],
   "cols": [
-   "source_kind",
-   "source",
+   "route",
+   "activity",
    "material",
-   "dest_kind",
-   "destination",
    "distance_km",
    "haul_class",
    "active"
@@ -4048,20 +4062,19 @@ export const SCHEMA = {
   "title": "Hauling incentives",
   "fields": [
    {
+    "n": "haul_route_id",
+    "t": "ref",
+    "l": "Haul route",
+    "ref": "haul_route"
+   },
+   {
     "n": "haul_class",
     "t": "sel",
     "l": "Haul class",
-    "req": true,
     "opts": [
      "Long haul",
      "Short haul"
     ]
-   },
-   {
-    "n": "haul_route_id",
-    "t": "ref",
-    "l": "Haul route (optional)",
-    "ref": "haul_route"
    },
    {
     "n": "rate_php",
@@ -4086,11 +4099,11 @@ export const SCHEMA = {
     "d": true
    }
   ],
-  "label": "haul_class",
+  "label": "haul_route_id",
   "uniq": [],
   "cols": [
-   "haul_class",
    "haul_route_id",
+   "haul_class",
    "rate_php",
    "effective_from",
    "active"
