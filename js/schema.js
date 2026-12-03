@@ -4131,13 +4131,13 @@ export const SCHEMA = {
   "where": null,
   "order": null
  },
- "shift_schedule": {
-  "title": "Shift schedules",
+ "shift_day": {
+  "title": "Daily shift scheme",
   "fields": [
    {
-    "n": "effective_from",
+    "n": "shift_date",
     "t": "date",
-    "l": "Effective from",
+    "l": "Date",
     "req": true
    },
    {
@@ -4152,18 +4152,30 @@ export const SCHEMA = {
     ]
    },
    {
+    "n": "reason",
+    "t": "sel",
+    "l": "Reason",
+    "opts": [
+     "Normal",
+     "Weather",
+     "Road condition",
+     "Other"
+    ]
+   },
+   {
     "n": "remarks",
     "t": "text",
     "l": "Remarks"
    }
   ],
-  "label": "effective_from",
+  "label": "shift_date",
   "uniq": [
-   "effective_from"
+   "shift_date"
   ],
   "cols": [
-   "effective_from",
+   "shift_date",
    "scheme",
+   "reason",
    "remarks"
   ],
   "group": "MPD",

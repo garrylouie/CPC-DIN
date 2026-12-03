@@ -11,7 +11,7 @@ import { importSheet } from "./imp.js";
 import { labelOf } from "./rules.js";
 import { today, n0, cap, MONTHS } from "./util.js";
 import { VERSION } from "./config.js";
-import { summary, canSeeRates } from "./incentive.js";
+import { summary, canSeeRates, lateList } from "./incentive.js";
 import { n2 } from "./util.js";
 
 const pref = (k, d) => localStorage.getItem("cpcdin_" + k) || d, setPref = (k, v) => localStorage.setItem("cpcdin_" + k, v);
@@ -44,7 +44,7 @@ export function tickets(root) {
       form: { keep: ["prod_date", "shift", "haul_route_id", "driver_id", "material", "block_id", "dest_pile_id", "dest_dump_id", "loader_id"], afterNext: (cs) => { cs.ticket_no.set((last()?.ticket_no || 0) + 1); setPref("material", cs.material.get() || "ore"); setPref("block", cs.block_id.get() || ""); } },
       onDraw: () => {} }));
   };
-  root.append(card("Trip tickets", h("div", { class: "bar" }, date, shift, btn("Booklets", () => bookletSheet())), sum, box)); redraw();
+  root.append(card("Trip tickets", h("div", { class: "bar" }, date, shift, btn("Booklets", () => bookletSheet()), btn("Late receipts", () => lateSheet())), sum, box)); redraw();
   DB.subscribe((t) => { if (root.isConnected && t === "trip_ticket") redraw(); });
 }
 function bookletSheet() { const c = sheet("Ticket booklets", listView("ticket_booklet", { imp: { note: "One row per booklet: first and last ticket number." } }), [{ label: "Close", onclick: (cl) => cl() }]); }
@@ -120,7 +120,7 @@ export function master(root) {
           for (const d of DB.live("field_def").filter((x) => x.tbl === n && x.key !== "__removed")) await DB.softDelete("field_def", d);
           await DB.save("field_def", { label: "__removed", hidden: true, flags: "purged" }, removedDef(n)); toast("Table deleted permanently"); redraw();
         }, "danger")))) : null; })());
-  root.append(card("Master data", gtabs, ttabs, admin, names.length ? listView(t, { imp: { note: imp } }) : h("p", { class: "muted" }, "No tables in this department.")));
+  root.append(card("Master data", gtabs, ttabs, admin, names.length ? listView(t, { imp: { note: imp }, ...(t === "shift_day" ? { defaults: nextShiftDay, sort: (a, b) => b.shift_date.localeCompare(a.shift_date) } : {}) }) : h("p", { class: "muted" }, "No tables in this department.")));
 }
 
 export function more(root, go, signOut) {
@@ -159,5 +159,30 @@ function driverSummary() {
   };
   from.onchange = to.onchange = draw;
   sheet("Hauling incentive by driver", h("div", {}, h("div", { class: "bar" }, cut, "From", from, "To", to), h("p", { class: "muted" }, "Per received trip, by the route's class and the rate in force on the shift date. Night shift trips after midnight count on the shift date."), out), [{ label: "Close", onclick: (c) => c() }]);
+  draw();
+}
+
+/** a new day row starts on the day after the last one, with the same scheme */
+function nextShiftDay() {
+  const last = DB.live("shift_day").sort((a, b) => b.shift_date.localeCompare(a.shift_date))[0];
+  if (!last) return { shift_date: today(), reason: "Normal" };
+  const d = new Date(last.shift_date + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + 1);
+  return { shift_date: d.toISOString().slice(0, 10), scheme: last.scheme, reason: last.reason || "Normal" };
+}
+
+/** received tickets checked against the Daily shift scheme: after the shift end, or a day with no scheme recorded. Tap a ticket to approve (OM or admin). */
+function lateSheet() {
+  const d0 = today(), from = h("input", { type: "date", value: d0.slice(0, 8) + "01" }), to = h("input", { type: "date", value: d0 }), out = h("div", {});
+  const name = (id) => DB.get("hr_person", id)?.full_name || "–";
+  const draw = () => {
+    const xs = lateList(from.value, to.value);
+    out.replaceChildren(xs.length ? h("div", { class: "tbl" }, h("table", {}, h("thead", {}, h("tr", {}, ["Ticket", "Date", "Shift", "Driver", "Received", "Deadline", "Status"].map((x) => h("th", {}, x)))),
+      h("tbody", {}, xs.map(({ t, end, scheme }) => h("tr", { onclick: () => formSheet("trip_ticket", t, { onSaved: draw }) }, h("td", {}, String(t.ticket_no)), h("td", {}, t.prod_date), h("td", {}, cap(t.shift)),
+        h("td", {}, name(t.driver_id)), h("td", {}, String(t.time_received || "–").replace("T", " ").slice(0, 16)), h("td", {}, end ? end.replace("T", " ") : "–"),
+        h("td", { class: !scheme || !end || !t.late_ok ? "badtxt" : "" }, !scheme ? "No shift scheme for this day" : !end ? `Shift not in ${scheme}` : !t.time_received ? "No received time" : t.late_ok ? "Late, approved" : "Late, waiting for OM approval"))))))
+      : h("p", { class: "muted" }, "No late or unchecked receipts in this period."));
+  };
+  from.onchange = to.onchange = draw;
+  sheet("Late receipts", h("div", {}, h("div", { class: "bar" }, "From", from, "To", to), h("p", { class: "muted" }, "Checked against Master data → MPD → Daily shift scheme. Night shift trips after midnight count on the shift date."), out), [{ label: "Close", onclick: (c) => c() }]);
   draw();
 }
