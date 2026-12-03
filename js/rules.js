@@ -3,6 +3,7 @@ import { SCHEMA } from "./schema.js";
 import { S as SC } from "./fields.js";
 import * as DB from "./db.js";
 import { isNum, validDate, validPeriod, today } from "./util.js";
+import { isLate, schemeOn, shiftsOf, canApproveLate } from "./incentive.js";
 const empty = (v) => v == null || v === "";
 export const labelOf = (t, row) => (row ? String(row[SCHEMA[t].label] ?? "") : "");
 
@@ -34,7 +35,8 @@ const sum = (v, ks) => ks.reduce((s, k) => s + (isNum(v[k]) ? +v[k] : 0), 0);
 const CLASSES = ["limonite_wmt", "transition_wmt", "saprolite_wmt", "lowgrade_wmt"];
 const factor = (v) => {
   const tr = DB.get("equipment_unit", v.truck_id); if (!tr?.model) return null;
-  const src = !empty(v.block_id) ? "Mining area" : null;   // tickets carry a mining area; Mine Yard / Pier Stockyard sources are not on the ticket yet
+  const rt = DB.get("haul_route", v.haul_route_id);
+  const src = rt?.source_kind || (!empty(v.block_id) ? "Mining area" : null);   // the route's source decides the factor: 18 WMT from a mining area or Mine Yard, 22 from Pier Stockyard
   const cls = (f) => { const c = f.truck_class.trim().toLowerCase(); return c === tr.model.trim().toLowerCase() || (c === "dt" && tr.equip_type === "dump_truck"); };
   return DB.live("truck_factor").find((f) => f.active !== false && cls(f) && f.material === v.material && (!src || !f.source || f.source === src)) || null;
 };
@@ -44,6 +46,12 @@ export function derive(t, v) {
   const o = { ...v };
   if (t === "trip_ticket") {
     if (empty(o.booklet_id) && isNum(o.ticket_no)) { const b = DB.live("ticket_booklet").find((x) => +o.ticket_no >= x.series_from && +o.ticket_no <= x.series_to); if (b) o.booklet_id = b.id; }
+    const rt = DB.get("haul_route", o.haul_route_id);
+    if (rt) {
+      if (rt.material) o.material = rt.material;
+      if (rt.source_kind === "Mining area" && empty(o.block_id)) { const a = DB.live("mining_area").find((m) => m.code === rt.source); if (a) o.block_id = a.id; }
+    }
+    o.late_receipt = isLate(o);
     const blk = DB.get("mining_area", o.block_id);
     if (empty(o.ore_class) && o.material === "ore" && blk?.ore_class) o.ore_class = blk.ore_class;
     const f = factor(o);
@@ -74,10 +82,17 @@ export function check(t, v, self) {
     if (b && !e.ticket_no && (+v.ticket_no < b.series_from || +v.ticket_no > b.series_to)) e.ticket_no = `Outside booklet ${b.booklet_no} (${b.series_from}–${b.series_to})`;
     const tr = DB.get("equipment_unit", v.truck_id); if (tr && tr.equip_type !== "dump_truck") e.truck_id = "Not a dump truck";
     const ld = DB.get("equipment_unit", v.loader_id); if (ld && !["excavator", "loader"].includes(ld.equip_type)) e.loader_id = "Not a loader or excavator";
+    const sc = v.prod_date && schemeOn(v.prod_date);
+    if (sc && !e.shift && !shiftsOf(sc).includes(v.shift)) e.shift = `The shift schedule on this date is ${sc}: use ${shiftsOf(sc).join(" or ")}`;
+    if (!!v.late_ok !== !!self?.late_ok && !canApproveLate()) e.late_ok = "Only the Operations Manager or an admin can approve a late receipt";
+    const rt = DB.get("haul_route", v.haul_route_id);
+    if (rt && rt.source_kind === "Mining area" && !empty(v.block_id)) { const a = DB.get("mining_area", v.block_id); if (a && a.code !== rt.source) e.block_id = `The route starts at ${rt.source}`; }
     if (v.ticket_state === "void") { if (empty(v.void_reason)) e.void_reason = "Say why it was voided"; }
     else {
+      if (empty(v.haul_route_id)) e.haul_route_id = "Choose the haul route";
+      if (empty(v.driver_id)) e.driver_id = "Choose the driver";
       if (empty(v.wmt) && !e.wmt) e.wmt = "Enter WMT (or set the truck class and factor)";
-      if (empty(v.dest_pile_id) && empty(v.dest_dump_id)) e.dest_pile_id = "Give a stock pile or a dump";
+      if (!rt && empty(v.dest_pile_id) && empty(v.dest_dump_id)) e.dest_pile_id = "Give a stock pile or a dump";
       if (!empty(v.dest_pile_id) && !empty(v.dest_dump_id)) e.dest_dump_id = "Only one destination";
       if (v.material === "ore" && empty(v.dest_pile_id) && !empty(v.dest_dump_id)) e.dest_dump_id = "Ore goes to a stock pile";
       if (v.material !== "ore" && !empty(v.dest_pile_id)) e.dest_pile_id = "Only ore goes to a stock pile";

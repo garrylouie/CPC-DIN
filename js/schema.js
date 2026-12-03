@@ -413,9 +413,16 @@ export const SCHEMA = {
     "req": true,
     "opts": [
      "day",
-     "night"
+     "night",
+     "long"
     ],
     "d": "day"
+   },
+   {
+    "n": "haul_route_id",
+    "t": "ref",
+    "l": "Haul route",
+    "ref": "haul_route"
    },
    {
     "n": "truck_id",
@@ -428,9 +435,10 @@ export const SCHEMA = {
     }
    },
    {
-    "n": "driver",
-    "t": "text",
-    "l": "Driver"
+    "n": "driver_id",
+    "t": "ref",
+    "l": "Driver",
+    "ref": "hr_person"
    },
    {
     "n": "loader_id",
@@ -521,6 +529,16 @@ export const SCHEMA = {
     "d": "loaded"
    },
    {
+    "n": "late_receipt",
+    "t": "bool",
+    "l": "Received after shift end"
+   },
+   {
+    "n": "late_ok",
+    "t": "bool",
+    "l": "Late receipt approved (OM)"
+   },
+   {
     "n": "void_reason",
     "t": "text",
     "l": "Void reason"
@@ -539,11 +557,12 @@ export const SCHEMA = {
    "ticket_no",
    "prod_date",
    "shift",
+   "haul_route_id",
    "truck_id",
-   "material",
-   "block_id",
+   "driver_id",
    "wmt",
-   "ticket_state"
+   "ticket_state",
+   "late_receipt"
   ],
   "group": "Tickets",
   "where": null,
@@ -4109,6 +4128,45 @@ export const SCHEMA = {
    "active"
   ],
   "group": "HRA",
+  "where": null,
+  "order": null
+ },
+ "shift_schedule": {
+  "title": "Shift schedules",
+  "fields": [
+   {
+    "n": "effective_from",
+    "t": "date",
+    "l": "Effective from",
+    "req": true
+   },
+   {
+    "n": "scheme",
+    "t": "sel",
+    "l": "Scheme",
+    "req": true,
+    "opts": [
+     "2 x 8-hr",
+     "1 long shift",
+     "2 x 12-hr"
+    ]
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "effective_from",
+  "uniq": [
+   "effective_from"
+  ],
+  "cols": [
+   "effective_from",
+   "scheme",
+   "remarks"
+  ],
+  "group": "MPD",
   "where": null,
   "order": null
  },

@@ -11,6 +11,8 @@ import { importSheet } from "./imp.js";
 import { labelOf } from "./rules.js";
 import { today, n0, cap, MONTHS } from "./util.js";
 import { VERSION } from "./config.js";
+import { summary, canSeeRates } from "./incentive.js";
+import { n2 } from "./util.js";
 
 const pref = (k, d) => localStorage.getItem("cpcdin_" + k) || d, setPref = (k, v) => localStorage.setItem("cpcdin_" + k, v);
 
@@ -25,7 +27,7 @@ export function home(root, go) {
 
 export function tickets(root) {
   const date = h("input", { type: "date", value: pref("date", today()), onchange: () => { setPref("date", date.value); redraw(); } });
-  const shift = h("select", { onchange: () => { setPref("shift", shift.value); redraw(); } }, ["day", "night"].map((s) => h("option", { value: s, selected: s === pref("shift", "day") }, cap(s) + " shift")));
+  const shift = h("select", { onchange: () => { setPref("shift", shift.value); redraw(); } }, ["day", "night", "long"].map((s) => h("option", { value: s, selected: s === pref("shift", "day") }, cap(s) + " shift")));
   const sum = h("div", { class: "sumline" }), box = h("div", {});
   const rows = () => DB.live("trip_ticket").filter((r) => r.prod_date === date.value && r.shift === shift.value);
   const gaps = (rs) => {   // missing numbers inside each booklet's run for the shift
@@ -39,7 +41,7 @@ export function tickets(root) {
     sum.replaceChildren(h("b", {}, `${live.length} ticket(s)`), ` · ${n0(live.reduce((s, r) => s + (+r.wmt || 0), 0))} WMT`, rs.length - live.length ? ` · ${rs.length - live.length} void` : "",
       g.length ? h("span", { class: "badtxt" }, ` · missing no. ${g.slice(0, 12).join(", ")}${g.length > 12 ? "…" : ""}`) : "");
     box.replaceChildren(listView("trip_ticket", { rows, sort: (a, b) => a.ticket_no - b.ticket_no, defaults, next: true, imp: { skip: [], rows: [], note: "Ticket numbers must be unique. Truck and loader are matched by unit number." },
-      form: { keep: ["prod_date", "shift", "material", "block_id", "dest_pile_id", "dest_dump_id", "loader_id"], afterNext: (cs) => { cs.ticket_no.set((last()?.ticket_no || 0) + 1); setPref("material", cs.material.get() || "ore"); setPref("block", cs.block_id.get() || ""); } },
+      form: { keep: ["prod_date", "shift", "haul_route_id", "driver_id", "material", "block_id", "dest_pile_id", "dest_dump_id", "loader_id"], afterNext: (cs) => { cs.ticket_no.set((last()?.ticket_no || 0) + 1); setPref("material", cs.material.get() || "ore"); setPref("block", cs.block_id.get() || ""); } },
       onDraw: () => {} }));
   };
   root.append(card("Trip tickets", h("div", { class: "bar" }, date, shift, btn("Booklets", () => bookletSheet())), sum, box)); redraw();
@@ -71,7 +73,7 @@ const removedDef = (t) => DB.live("field_def").find((d) => d.tbl === t && d.key 
 const isRemoved = (t) => !!removedDef(t);
 const isPurged = (t) => /\bpurged\b/.test(removedDef(t)?.flags || "");   // permanently deleted: no restore, never shown again
 const isSpare = (n) => /^user_table_/.test(n);
-const inGroup = (g) => Object.keys(SCHEMA).filter((n) => SC(n).group === g && !OFF.has(n) && !isRemoved(n));
+const inGroup = (g) => Object.keys(SCHEMA).filter((n) => SC(n).group === g && !OFF.has(n) && !isRemoved(n) && (n !== "hauling_incentive" || canSeeRates()));
 const isAdmin = () => Auth.role() === "admin";
 /** admin: add a table (claims a free slot) or rename / move an existing one */
 function tableSheet(t, g, redraw) {
@@ -101,6 +103,7 @@ export function master(root) {
   const admin = !isAdmin() ? null : h("div", { class: "row", style: "gap:8px;margin:6px 0;flex-wrap:wrap" },
     btn("Add table", () => tableSheet(null, g, redraw)),
     !t ? null : btn("Rename table", () => tableSheet(t, g, redraw)),
+    t === "hauling_incentive" && canSeeRates() ? btn("Driver summary", () => driverSummary(), "primary") : null,
     !t ? null : btn("Delete this table", async () => {
       const n = DB.live(t).length;
       if (!(await confirmBox(`Delete the table "${SC(t).title}"${n ? ` and its ${n} row${n > 1 ? "s" : ""}` : ""}? It disappears from Master data. Anything that uses it will show blanks. ${isSpare(t) ? "This cannot be undone." : "You can bring the table back later, but not its rows."}`, "Delete table"))) return;
@@ -131,4 +134,30 @@ export function more(root, go, signOut) {
       h("div", { class: "bar" }, btn("Sync now", async () => { await Sync.run(); draw(); }), btn("Check for update", async () => { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); toast("Checked. A new version loads by itself."); }), btn("Sign out", signOut, "danger")));
   };
   root.append(card("Account and sync", box)); draw();
+}
+
+/** hauling incentive per driver for a period (shift date). Received tickets only; a late receipt counts once the OM approves it. */
+function driverSummary() {
+  const cuts = DB.live("hr_cutoff").filter((c) => c.period_start && c.period_end).sort((a, b) => b.period_start.localeCompare(a.period_start));
+  const d0 = today(), m0 = d0.slice(0, 8) + "01";
+  const from = h("input", { type: "date", value: cuts[0]?.period_start || m0 }), to = h("input", { type: "date", value: cuts[0]?.period_end || d0 });
+  const cut = cuts.length ? h("select", { onchange: () => { const c = cuts.find((x) => x.id === cut.value); if (c) { from.value = c.period_start; to.value = c.period_end; draw(); } } },
+    h("option", { value: "" }, "Payroll cutoff…"), cuts.map((c) => h("option", { value: c.id }, `${c.period_start} to ${c.period_end}`))) : null;
+  const out = h("div", {});
+  const name = (id) => DB.get("hr_person", id)?.full_name || id;
+  const draw = () => {
+    const { rows, issues } = summary(from.value, to.value);
+    rows.sort((a, b) => name(a.driver_id).localeCompare(name(b.driver_id)));
+    const tot = rows.reduce((s, r) => ({ long: s.long + r.long, short: s.short + r.short, amount: s.amount + r.amount }), { long: 0, short: 0, amount: 0 });
+    out.replaceChildren(
+      rows.length ? h("div", { class: "tbl" }, h("table", {}, h("thead", {}, h("tr", {}, ["Driver", "Long haul trips", "Short haul trips", "Trips", "Incentive (PHP)"].map((x) => h("th", {}, x)))),
+        h("tbody", {}, rows.map((r) => h("tr", {}, h("td", {}, name(r.driver_id)), h("td", {}, String(r.long)), h("td", {}, String(r.short)), h("td", {}, String(r.long + r.short)),
+          h("td", {}, n2(r.amount) + (r.norate ? ` (${r.norate} trip${r.norate > 1 ? "s" : ""} without rate)` : ""))))),
+        h("tfoot", {}, h("tr", {}, h("th", {}, "Total"), h("th", {}, String(tot.long)), h("th", {}, String(tot.short)), h("th", {}, String(tot.long + tot.short)), h("th", {}, n2(tot.amount)))))) : h("p", { class: "muted" }, "No counted trips in this period."),
+      issues.length ? h("div", {}, h("h4", {}, `Not counted (${issues.length})`), h("div", { class: "tbl" }, h("table", {}, h("thead", {}, h("tr", {}, ["Ticket", "Date", "Shift", "Driver", "Reason"].map((x) => h("th", {}, x)))),
+        h("tbody", {}, issues.map(({ t, why }) => h("tr", {}, h("td", {}, String(t.ticket_no)), h("td", {}, t.prod_date), h("td", {}, cap(t.shift)), h("td", {}, t.driver_id ? name(t.driver_id) : "–"), h("td", {}, why))))))) : null);
+  };
+  from.onchange = to.onchange = draw;
+  sheet("Hauling incentive by driver", h("div", {}, h("div", { class: "bar" }, cut, "From", from, "To", to), h("p", { class: "muted" }, "Per received trip, by the route's class and the rate in force on the shift date. Night shift trips after midnight count on the shift date."), out), [{ label: "Close", onclick: (c) => c() }]);
+  draw();
 }
