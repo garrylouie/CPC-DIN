@@ -8,12 +8,12 @@ import { listView } from "./list.js";
 import { S as SC } from "./fields.js";
 import { formSheet, show } from "./forms.js";
 import { importSheet } from "./imp.js";
-import { labelOf } from "./rules.js";
+import { labelOf, nomDone } from "./rules.js";
 import { today, n0, cap, MONTHS } from "./util.js";
 import { VERSION } from "./config.js";
 import { summary, canSeeRates, lateList } from "./incentive.js";
 import { n2 } from "./util.js";
-import { ongoing } from "./laytime.js";
+import { ongoing, completed } from "./laytime.js";
 import { dailyLaytime, completedList } from "./laytimeui.js";
 
 const pref = (k, d) => localStorage.getItem("cpcdin_" + k) || d, setPref = (k, v) => localStorage.setItem("cpcdin_" + k, v);
@@ -191,19 +191,19 @@ function lateSheet() {
 
 /** SMD daily entry: pick the shipment and the day, then key SOF events, LCT trips and the daily draft survey. Rows carry the shipment and date by default. */
 function smdEntry(root, changed) {
-  const noms = ongoing().sort((a, b) => String(b.eta || b.nomination_date || "").localeCompare(String(a.eta || a.nomination_date || "")) || String(b.shipment_no).localeCompare(String(a.shipment_no)));
+  const noms = [...ongoing(), ...(["admin", "om"].includes(Auth.role()) ? completed() : [])].sort((a, b) => String(b.eta || b.nomination_date || "").localeCompare(String(a.eta || a.nomination_date || "")) || String(b.shipment_no).localeCompare(String(a.shipment_no)));
   const vname = (n) => DB.get("vessel", n.vessel_id)?.name || "";
   const jump = () => {   // open the shipment on a day that has its records: its last SOF day, else today
     const ds = DB.live("sof_event").filter((r) => r.nomination_id === nom.value && r.event_time).map((r) => String(r.event_time).slice(0, 10)).sort();
     if (ds.length && (date.value < ds[0] || date.value > ds.at(-1))) { date.value = ds.at(-1); setPref("smd_date", date.value); }
   };
   const nom = h("select", { onchange: () => { setPref("smd_nom", nom.value); jump(); redraw(); } }, noms.length ? null : h("option", { value: "" }, "No nominations yet"),
-    noms.map((n) => h("option", { value: n.id, selected: n.id === pref("smd_nom", noms[0]?.id) }, `${n.shipment_no} · ${vname(n)}${n.state ? " · " + n.state : ""}`)));
+    noms.map((n) => h("option", { value: n.id, selected: n.id === pref("smd_nom", noms[0]?.id) }, `${n.shipment_no} · ${vname(n)}${nomDone(n.id) ? " · completed" : ""}`)));
   const date = h("input", { type: "date", value: pref("smd_date", today()), onchange: () => { setPref("smd_date", date.value); redraw(); } });
   const TABS = [["sof_event", "SOF events"], ["lct_trip", "LCT trips"], ["draft_survey_report", "Draft survey"]];
   const tabs = h("div", { class: "tabs sub" }), sum = h("div", { class: "sumline" }), box = h("div", {}), status = h("span", { class: "row", style: "gap:8px;align-items:center" });
   const day = (ts) => String(ts || "").slice(0, 10);
-  const allBox = h("input", { type: "checkbox", checked: pref("smd_all", "") === "1", onchange: () => { setPref("smd_all", allBox.checked ? "1" : ""); redraw(); } });
+  const allBox = h("input", { type: "checkbox", checked: pref("smd_all", "1") === "1", onchange: () => { setPref("smd_all", allBox.checked ? "1" : "0"); redraw(); } });
   const inDay = (d) => allBox.checked || d === date.value;
   const mine = (t) => DB.live(t).filter((r) => r.nomination_id === nom.value);
   const rowsOf = { sof_event: () => mine("sof_event").filter((r) => inDay(day(r.event_time)) || (r.event_end && day(r.event_time) < date.value && day(r.event_end) >= date.value)),
@@ -222,9 +222,9 @@ function smdEntry(root, changed) {
     const t = pref("smd_tab", "sof_event");
     tabs.replaceChildren(...TABS.map(([k, l]) => h("button", { class: k === t ? "on" : "", onclick: () => { setPref("smd_tab", k); redraw(); } }, l)));
     if (!nom.value) { sum.replaceChildren(); return box.replaceChildren(h("p", { class: "muted" }, DB.live("nomination").length ? "No ongoing shipments. Completed shipments are under Completed." : "Add the vessel nomination first under Master data → SMD → Nomination.")); }
-    [...nom.options].forEach((o) => { const x = DB.get("nomination", o.value); if (x) o.textContent = `${x.shipment_no} · ${vname(x)}${x.state ? " · " + x.state : ""}`; });
+    [...nom.options].forEach((o) => { const x = DB.get("nomination", o.value); if (x) o.textContent = `${x.shipment_no} · ${vname(x)}${nomDone(x.id) ? " · completed" : ""}`; });
     const nm = DB.get("nomination", nom.value), om = ["admin", "om"].includes(Auth.role());
-    status.replaceChildren(h("span", { class: "chip" }, cap(nm?.state || "open")));
+    status.replaceChildren(h("span", { class: "chip" }, nomDone(nm?.id) ? "Completed" : "Ongoing"));
     const trips = rowsOf.lct_trip(), open = mine("lct_trip").filter((r) => r.loading_start && !r.return_arrival && !r.cast_off).length;
     const ds = mine("draft_survey_report").filter((r) => day(r.survey_as_of) <= date.value), dsToday = rowsOf.draft_survey_report();
     sum.replaceChildren(h("b", {}, `${rowsOf.sof_event().length} SOF event(s)`), ` · ${trips.length} LCT trip(s), ${n0(trips.reduce((s, r) => s + n(r.tl_cpc) + n(r.tl_mmo), 0))} truckloads`,
