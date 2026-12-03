@@ -4,6 +4,9 @@ import { S as SC } from "./fields.js";
 import * as DB from "./db.js";
 import { isNum, validDate, validPeriod, today } from "./util.js";
 import { isLate, schemeOn, shiftsOf, canApproveLate } from "./incentive.js";
+import * as Auth from "./auth.js";
+export const isOM = () => ["admin", "om"].includes(Auth.role());
+export const nomDone = (id) => DB.get("nomination", id)?.state === "completed";
 const empty = (v) => v == null || v === "";
 export const labelOf = (t, row) => (row ? String(row[SCHEMA[t].label] ?? "") : "");
 
@@ -61,6 +64,11 @@ export function derive(t, v) {
   if (t === "haul_route" && !empty(o.source) && !empty(o.destination)) o.route = `${o.source} \u2192 ${o.destination}` + (o.activity === "Compositing" ? " (compositing)" : "");
   if (t === "haul_route" && isNum(o.distance_km)) o.haul_class = +o.distance_km > 3 ? "Long haul" : "Short haul";   // Long haul > 3 km, Short haul <= 3 km
   if (t === "hauling_incentive") { const r = DB.get("haul_route", o.haul_route_id); if (r?.haul_class) o.haul_class = r.haul_class; }
+  if (t === "nomination") {
+    const was = DB.get("nomination", o.id)?.state === "completed";
+    if (o.state === "completed" && !was && isOM()) { o.completed_by ||= Auth.session()?.user?.email || "OM"; o.completed_at ||= new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 16); }
+    if (o.state !== "completed") { o.completed_by = null; o.completed_at = null; }
+  }
   if (t === "sof_event" && !isNum(o.factor)) { const c = DB.get("activity_category", o.category_id); if (c && c.default_factor != null) o.factor = c.default_factor; }
   if (t === "lct_trip" && empty(o.trip_date) && o.loading_start) o.trip_date = String(o.loading_start).slice(0, 10);
   if (t === "mpd_production" && CLASSES.some((k) => isNum(o[k])) && empty(o.ore_wmt)) o.ore_wmt = sum(o, CLASSES);
@@ -108,7 +116,10 @@ export function check(t, v, self) {
   if (t === "hauling_incentive") {
     const r = DB.get("haul_route", v.haul_route_id); if (r?.haul_class && v.haul_class && r.haul_class !== v.haul_class) e.haul_route_id = `That route is ${r.haul_class}`;
   }
+  if (t === "nomination" && (v.state === "completed") !== (self?.state === "completed") && !isOM()) e.state = "Only the Operations Manager can mark a shipment completed or reopen it";
+  if (["sof_event", "lct_trip", "draft_survey_report"].includes(t) && (nomDone(v.nomination_id) || nomDone(self?.nomination_id)) && !isOM()) e.nomination_id = "This shipment is completed: only the Operations Manager can change it";
   if (t === "sof_event") {
+    if (v.event_end && v.event_time && String(v.event_end) < String(v.event_time)) e.event_end = "Ends before it starts";
     const c = DB.get("activity_category", v.category_id);
     if (c && isNum(v.factor) && c.default_factor != null && +v.factor !== +c.default_factor && empty(v.factor_change_reason)) e.factor_change_reason = `Say why the factor is not ${c.default_factor}`;
     if (!e.event_time && v.event_time && String(v.event_time).slice(0, 10) > today()) e.event_time = "Time is in the future";

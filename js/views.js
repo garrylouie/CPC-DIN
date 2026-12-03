@@ -195,15 +195,15 @@ export function smd(root) {
     noms.map((n) => h("option", { value: n.id, selected: n.id === pref("smd_nom", noms[0]?.id) }, `${n.shipment_no} · ${vname(n)}${n.state ? " · " + n.state : ""}`)));
   const date = h("input", { type: "date", value: pref("smd_date", today()), onchange: () => { setPref("smd_date", date.value); redraw(); } });
   const TABS = [["sof_event", "SOF events"], ["lct_trip", "LCT trips"], ["draft_survey_report", "Draft survey"]];
-  const tabs = h("div", { class: "tabs sub" }), sum = h("div", { class: "sumline" }), box = h("div", {});
+  const tabs = h("div", { class: "tabs sub" }), sum = h("div", { class: "sumline" }), box = h("div", {}), status = h("span", { class: "row", style: "gap:8px;align-items:center" });
   const day = (ts) => String(ts || "").slice(0, 10);
   const mine = (t) => DB.live(t).filter((r) => r.nomination_id === nom.value);
-  const rowsOf = { sof_event: () => mine("sof_event").filter((r) => day(r.event_time) === date.value),
+  const rowsOf = { sof_event: () => mine("sof_event").filter((r) => day(r.event_time) === date.value || (r.event_end && day(r.event_time) < date.value && day(r.event_end) >= date.value)),
     lct_trip: () => mine("lct_trip").filter((r) => r.trip_date === date.value),
     draft_survey_report: () => mine("draft_survey_report").filter((r) => day(r.survey_as_of) === date.value) };
   const lastOf = (t, k) => mine(t).sort((a, b) => String(b[k] || "").localeCompare(String(a[k] || "")))[0];
   const defs = {
-    sof_event: () => { const l = rowsOf.sof_event().sort((a, b) => String(b.event_time).localeCompare(String(a.event_time)))[0]; return { nomination_id: nom.value, event_time: l?.event_time || date.value + "T00:00" }; },
+    sof_event: () => { const l = rowsOf.sof_event().sort((a, b) => String(b.event_time).localeCompare(String(a.event_time)))[0]; return { nomination_id: nom.value, event_time: l?.event_end || l?.event_time || date.value + "T00:00" }; },
     lct_trip: () => ({ nomination_id: nom.value, trip_date: date.value, craft_id: lastOf("lct_trip", "trip_date")?.craft_id || null, tug_id: lastOf("lct_trip", "trip_date")?.tug_id || null, loading_point_id: lastOf("lct_trip", "trip_date")?.loading_point_id || null }),
     draft_survey_report: () => ({ nomination_id: nom.value, survey_as_of: date.value + "T18:00", report_no: Math.max(0, ...mine("draft_survey_report").map((r) => +r.report_no || 0)) + 1 }),
   };
@@ -214,6 +214,12 @@ export function smd(root) {
     const t = pref("smd_tab", "sof_event");
     tabs.replaceChildren(...TABS.map(([k, l]) => h("button", { class: k === t ? "on" : "", onclick: () => { setPref("smd_tab", k); redraw(); } }, l)));
     if (!nom.value) { sum.replaceChildren(); return box.replaceChildren(h("p", { class: "muted" }, "Add the vessel nomination first under Master data → SMD → Nomination.")); }
+    const nm = DB.get("nomination", nom.value), done = nm?.state === "completed", om = ["admin", "om"].includes(Auth.role());
+    status.replaceChildren(done ? h("span", { class: "chip" }, `🔒 Completed${nm.completed_by ? " by " + nm.completed_by : ""}${nm.completed_at ? " · " + String(nm.completed_at).replace("T", " ") : ""}`) : h("span", { class: "chip" }, cap(nm?.state || "open")),
+      om ? btn(done ? "Reopen shipment" : "Mark shipment completed", async () => {
+        if (!(await confirmBox(done ? `Reopen ${nm.shipment_no}? Its SOF, LCT trips and draft surveys can be changed again.` : `Mark ${nm.shipment_no} completed? Its SOF, LCT trips and draft surveys lock for everyone except the Operations Manager.`, done ? "Reopen" : "Mark completed"))) return;
+        const { derive } = await import("./rules.js"); await DB.save("nomination", derive("nomination", { ...nm, state: done ? "loading" : "completed" }), nm); toast(done ? "Shipment reopened" : "Shipment completed"); redraw();
+      }, done ? "" : "primary") : null);
     const trips = rowsOf.lct_trip(), open = mine("lct_trip").filter((r) => r.loading_start && !r.return_arrival && !r.cast_off).length;
     const ds = mine("draft_survey_report").filter((r) => day(r.survey_as_of) <= date.value), dsToday = rowsOf.draft_survey_report();
     sum.replaceChildren(h("b", {}, `${rowsOf.sof_event().length} SOF event(s)`), ` · ${trips.length} LCT trip(s), ${n0(trips.reduce((s, r) => s + n(r.tl_cpc) + n(r.tl_mmo), 0))} truckloads`,
@@ -221,6 +227,6 @@ export function smd(root) {
       ` · Loaded today ${n0(dsToday.reduce((s, r) => s + n(r.loaded_today_wmt), 0))} WMT · to date ${n0(ds.reduce((s, r) => s + n(r.loaded_today_wmt), 0))} WMT`);
     box.replaceChildren(listView(t, { rows: rowsOf[t], sort: sorts[t], defaults: defs[t], next: true, form: { keep: keep[t] }, imp: { note: "Shipment is matched by its shipment number; craft, tug and loading point by name." } }));
   };
-  root.append(card("SMD daily entry", h("div", { class: "bar" }, nom, date), tabs, sum, box)); redraw();
+  root.append(card("SMD daily entry", h("div", { class: "bar" }, nom, date, status), tabs, sum, box)); redraw();
   DB.subscribe((t) => { if (root.isConnected && ["sof_event", "lct_trip", "draft_survey_report"].includes(t)) redraw(); });
 }

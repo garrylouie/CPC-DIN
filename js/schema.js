@@ -1160,8 +1160,24 @@ export const SCHEMA = {
    },
    {
     "n": "state",
+    "t": "sel",
+    "l": "Status",
+    "opts": [
+     "nominated",
+     "arrived",
+     "loading",
+     "completed"
+    ]
+   },
+   {
+    "n": "completed_by",
     "t": "text",
-    "l": "State"
+    "l": "Completed by (OM)"
+   },
+   {
+    "n": "completed_at",
+    "t": "ts",
+    "l": "Completed at"
    },
    {
     "n": "eta",
@@ -1674,6 +1690,11 @@ export const SCHEMA = {
     "req": true
    },
    {
+    "n": "event_end",
+    "t": "ts",
+    "l": "Until"
+   },
+   {
     "n": "description",
     "t": "text",
     "l": "Description",
@@ -1736,11 +1757,11 @@ export const SCHEMA = {
   "uniq": [],
   "cols": [
    "event_time",
+   "event_end",
    "description",
    "category_id",
    "factor",
-   "milestone",
-   "lct_trip_id"
+   "milestone"
   ],
   "group": "SMD",
   "where": null,
