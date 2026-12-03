@@ -3863,6 +3863,120 @@ export const SCHEMA = {
   "where": null,
   "order": null
  },
+ "ore_classification": {
+  "title": "Ore classification",
+  "fields": [
+   {
+    "n": "class_name",
+    "t": "text",
+    "l": "Class",
+    "req": true
+   },
+   {
+    "n": "material",
+    "t": "sel",
+    "l": "Material",
+    "req": true,
+    "opts": [
+     "limonite",
+     "transition",
+     "saprolite",
+     "waste"
+    ]
+   },
+   {
+    "n": "ni_gt",
+    "t": "num",
+    "l": "Ni % >",
+    "min": 0
+   },
+   {
+    "n": "ni_lt",
+    "t": "num",
+    "l": "Ni % <",
+    "min": 0
+   },
+   {
+    "n": "fe_gt",
+    "t": "num",
+    "l": "Fe % >",
+    "min": 0
+   },
+   {
+    "n": "fe_lt",
+    "t": "num",
+    "l": "Fe % <",
+    "min": 0
+   },
+   {
+    "n": "ribbon_code",
+    "t": "text",
+    "l": "Ribbon code"
+   },
+   {
+    "n": "ribbon_1",
+    "t": "sel",
+    "l": "Ribbon 1",
+    "opts": [
+     "blue",
+     "white",
+     "yellow",
+     "green",
+     "red"
+    ]
+   },
+   {
+    "n": "ribbon_2",
+    "t": "sel",
+    "l": "Ribbon 2",
+    "opts": [
+     "blue",
+     "white",
+     "yellow",
+     "green",
+     "red"
+    ]
+   },
+   {
+    "n": "ribbon_3",
+    "t": "sel",
+    "l": "Ribbon 3",
+    "opts": [
+     "blue",
+     "white",
+     "yellow",
+     "green",
+     "red"
+    ]
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "class_name",
+  "uniq": [
+   "class_name"
+  ],
+  "cols": [
+   "class_name",
+   "material",
+   "ni_gt",
+   "ni_lt",
+   "fe_gt",
+   "fe_lt",
+   "ribbon_code",
+   "ribbon_1",
+   "ribbon_2",
+   "ribbon_3",
+   "active"
+  ],
+  "group": "GEO",
+  "where": null,
+  "order": null
+ },
  "user_table_01": {
   "title": "Custom table 01",
   "fields": [

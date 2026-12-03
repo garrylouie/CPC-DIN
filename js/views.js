@@ -62,7 +62,9 @@ const deptChoices = () => { const out = [], seen = new Set();
   return out.length ? out : BASE_DEPTS.slice(2); };
 /** tabs: the fixed ones, plus any department that now holds a table (e.g. a table an admin added under Finance) */
 const DEPTS_NOW = () => { const t = [...BASE_DEPTS], have = new Set(t.map((x) => x[0]));
-  for (const [k, l] of deptChoices()) if (!have.has(k) && inGroup(k).length) t.push([k, l.split(" · ")[0]]); return t; };
+  for (const [k, l] of deptChoices()) if (!have.has(k) && inGroup(k).length) t.push([k, l.split(" · ")[0]]);
+  for (const n of Object.keys(SCHEMA)) { const k = SC(n).group; if (k && !have.has(k) && !t.some((x) => x[0] === k) && k !== "Spare" && inGroup(k).length) t.push([k, k]); }
+  return t; };
 const OFF = new Set(["shift_lineup", "shift_log", "shift_lock"]);   // set aside for now
 // A deleted table is only taken out of Master data (a marker row in field_def); the server table itself stays, so it can be restored.
 const removedDef = (t) => DB.live("field_def").find((d) => d.tbl === t && d.key === "__removed");
