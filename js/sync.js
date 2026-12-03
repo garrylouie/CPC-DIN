@@ -55,20 +55,20 @@ async function pullOne(t) {
 async function pull() { for (let i = 0; i < DB.TABLES.length; i += 8) await Promise.all(DB.TABLES.slice(i, i + 8).map(pullOne)); }   // 57 tables: eight at a time
 export async function counts() { const o = await DB.outboxAll(); status.pending = o.filter((x) => !x.failed).length; status.failed = o.filter((x) => x.failed).length; emit(); return o; }
 let timer = null;
-export const kick = () => { clearTimeout(timer); timer = setTimeout(run, 1200); };
-let again = false;
-export async function run() {
+export const kick = () => { clearTimeout(timer); timer = setTimeout(() => run(false), 1200); };   // after a local save: send only, no read-back
+let again = false, againRead = false;
+export async function run(read = true) {
   if (!Auth.session()) return;
-  if (status.busy) { again = true; return; }          // something changed during a sync: go round once more when it ends
+  if (status.busy) { again = true; againRead ||= read; return; }          // something changed during a sync: go round once more when it ends
   if (!navigator.onLine) { status.error = "Offline: entries are saved on this device."; return void (await counts()); }
   status.busy = true; status.error = null; emit();
-  try { await push(); await pull(); status.last = new Date(); }
+  try { await push(); if (read) await pull(); status.last = new Date(); }
   catch (e) { status.error = e.message || "Sync failed"; }
   status.busy = false; await counts();
-  if (again) { again = false; return run(); }
+  if (again) { const r = againRead; again = false; againRead = false; return run(r); }
 }
 export async function retryFailed() { const o = await DB.outboxAll(); for (const x of o.filter((y) => y.failed)) await DB.outboxRetry(x); await run(); }
 export function start() {
   DB.subscribe(() => { counts(); kick(); });
-  addEventListener("online", run); setInterval(run, 60000); run();
+  addEventListener("online", () => run()); run();   // no timed pull: tables do not refresh under you; use Sync now (More) for others' entries
 }

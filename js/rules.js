@@ -6,7 +6,7 @@ import { isNum, validDate, validPeriod, today } from "./util.js";
 import { isLate, schemeOn, shiftsOf, canApproveLate } from "./incentive.js";
 import * as Auth from "./auth.js";
 export const isOM = () => ["admin", "om"].includes(Auth.role());
-export const nomDone = (id) => DB.live("sof_event").some((e) => e.nomination_id === id && e.milestone === "Laytime Completed");
+export const nomDone = (id) => DB.get("nomination", id)?.state === "completed";
 const empty = (v) => v == null || v === "";
 export const labelOf = (t, row) => (row ? String(row[SCHEMA[t].label] ?? "") : "");
 
@@ -117,7 +117,6 @@ export function check(t, v, self) {
   if (t === "hauling_incentive") {
     const r = DB.get("haul_route", v.haul_route_id); if (r?.haul_class && v.haul_class && r.haul_class !== v.haul_class) e.haul_route_id = `That route is ${r.haul_class}`;
   }
-  if (t === "nomination" && v.state === "completed" && (empty(v.laytime_start_override) || empty(v.laytime_end_override))) e.laytime_end_override = "Enter laytime commenced and laytime completed (date and time as stated in the SOF) before completing the shipment";
   if (t === "nomination" && (v.state === "completed") !== (self?.state === "completed") && !isOM()) e.state = "Only the Operations Manager can mark a shipment completed or reopen it";
   if (["sof_event", "lct_trip", "draft_survey_report"].includes(t) && (nomDone(v.nomination_id) || nomDone(self?.nomination_id)) && !isOM()) e.nomination_id = "This shipment is completed: only the Operations Manager can change it";
   if (t === "sof_event") {

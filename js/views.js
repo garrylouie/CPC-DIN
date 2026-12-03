@@ -14,7 +14,7 @@ import { VERSION } from "./config.js";
 import { summary, canSeeRates, lateList } from "./incentive.js";
 import { n2 } from "./util.js";
 import { ongoing, completed } from "./laytime.js";
-import { dailyLaytime, completedList } from "./laytimeui.js";
+import { dailyLaytime, completedList, completeDialog } from "./laytimeui.js";
 
 const pref = (k, d) => localStorage.getItem("cpcdin_" + k) || d, setPref = (k, v) => localStorage.setItem("cpcdin_" + k, v);
 
@@ -216,16 +216,19 @@ function smdEntry(root, changed) {
     if (!nom.value) { sum.replaceChildren(); return box.replaceChildren(h("p", { class: "muted" }, DB.live("nomination").length ? "No ongoing shipments. Completed shipments are under Completed." : "Add the vessel nomination first under Master data → SMD → Nomination.")); }
     [...nom.options].forEach((o) => { const x = DB.get("nomination", o.value); if (x) o.textContent = `${x.shipment_no} · ${vname(x)}${nomDone(x.id) ? " · completed" : ""}`; });
     const nm = DB.get("nomination", nom.value), om = ["admin", "om"].includes(Auth.role());
-    status.replaceChildren(h("span", { class: "chip" }, nomDone(nm?.id) ? "Completed" : "Ongoing"));
-    const trips = rowsOf.lct_trip(), open = mine("lct_trip").filter((r) => r.loading_start && !r.return_arrival && !r.cast_off).length;
-    const ds = mine("draft_survey_report");
+    status.replaceChildren(h("span", { class: "chip" }, nomDone(nm?.id) ? "Completed" : "Ongoing"), om && nm && !nomDone(nm.id) ? btn("Complete", () => completeDialog(nm.id, changed), "primary") : "");
+    sumUp();
+    box.replaceChildren(listView(t, { rows: rowsOf[t], sort: sorts[t], defaults: defs[t], next: true, colFilter: true, form: { keep: keep[t] }, imp: { note: "Shipment is matched by its shipment number; craft, tug and loading point by name." } }));
+  };
+  const sumUp = () => {
+    if (!nom.value) return;
+    const trips = rowsOf.lct_trip(), open = mine("lct_trip").filter((r) => r.loading_start && !r.return_arrival && !r.cast_off).length, ds = mine("draft_survey_report");
     sum.replaceChildren(h("b", {}, `${rowsOf.sof_event().length} SOF event(s)`), ` · ${trips.length} LCT trip(s), ${n0(trips.reduce((s, r) => s + n(r.tl_cpc) + n(r.tl_mmo), 0))} truckloads`,
       open ? h("span", { class: "badtxt" }, ` · ${open} LCT trip(s) not yet back`) : "",
       ` · Loaded to date ${n0(ds.reduce((s, r) => s + n(r.loaded_today_wmt), 0))} WMT`);
-    box.replaceChildren(listView(t, { rows: rowsOf[t], sort: sorts[t], defaults: defs[t], next: true, colFilter: true, form: { keep: keep[t] }, imp: { note: "Shipment is matched by its shipment number; craft, tug and loading point by name." } }));
   };
   root.append(card("SMD daily entry", h("div", { class: "bar" }, nom, status), tabs, sum, box)); redraw();
-  DB.subscribe((t) => { if (root.isConnected && ["sof_event", "lct_trip", "draft_survey_report"].includes(t)) redraw(); });
+  DB.subscribe((t) => { if (root.isConnected && ["sof_event", "lct_trip", "draft_survey_report"].includes(t)) sumUp(); });   // the table redraws itself in place and keeps its scroll
 }
 
 /** SMD module: daily entry, daily laytime of the ongoing shipments, and the completed shipments with their final reports */

@@ -20,11 +20,12 @@ export const coverage = (nm, date) => { const [h, m] = cutoffOf(nm), to = ms(`${
 export const catName = (id) => DB.get("activity_category", id)?.name || "";
 
 export const eventsOf = (id) => DB.live("sof_event").filter((r) => r.nomination_id === id && r.event_time).sort((a, b) => ms(a.event_time) - ms(b.event_time) || (ms(a.event_end) || 0) - (ms(b.event_end) || 0));
-const doneIds = () => new Set(DB.live("sof_event").filter((e) => e.milestone === "Laytime Completed" && e.event_time).map((e) => e.nomination_id));
 const endOf = (id) => ms(eventsOf(id).find((e) => e.milestone === "Laytime Completed")?.event_time);
-/** a shipment is completed only when its SOF states "Laytime Completed"; nothing is stored separately */
-export const ongoing = () => { const d = doneIds(); return DB.live("nomination").filter((n) => !d.has(n.id)).sort((a, b) => String(a.eta || "").localeCompare(String(b.eta || ""))); };
-export const completed = () => { const d = doneIds(); return DB.live("nomination").filter((n) => d.has(n.id)).sort((a, b) => endOf(b.id) - endOf(a.id)); };
+/** completed = the Operations Manager pressed Complete; the figures always come from the SOF */
+export const ongoing = () => DB.live("nomination").filter((n) => n.state !== "completed").sort((a, b) => String(a.eta || "").localeCompare(String(b.eta || "")) || String(a.shipment_no).localeCompare(String(b.shipment_no)));
+export const completed = () => DB.live("nomination").filter((n) => n.state === "completed").sort((a, b) => (endOf(b.id) || 0) - (endOf(a.id) || 0));
+/** what the SOF still lacks before the shipment can be completed */
+export const missing = (id) => { const ev = eventsOf(id); return ["Laytime Commenced", "Laytime Completed"].filter((k) => !ev.some((e) => e.milestone === k)); };
 export const vesselOf = (nm) => DB.get("vessel", nm?.vessel_id)?.name || "";
 
 /** start, end, allowed days for a shipment (the nomination fields win; the SOF milestones fill in) */

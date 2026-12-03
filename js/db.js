@@ -57,6 +57,7 @@ export async function applyServer(t, rows) {
     if (r.extra && typeof r.extra === "object") { const { extra, ...rest } = r; r = { ...rest, ...extra }; } else delete r.extra;
     const mine = cache[t].get(r.id);
     if (mine && pend.has(r.id) && mine.edited_at > r.edited_at) continue;
+    if (mine && mine.updated_at === r.updated_at && mine.edited_at === r.edited_at && !!mine.deleted_at === !!r.deleted_at) continue;   // same row again (pull overlap): nothing to redraw
     cache[t].set(r.id, r); s.put(r); n++;
   }
   await new Promise((res) => (s.transaction.oncomplete = res));
