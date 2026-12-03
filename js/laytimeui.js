@@ -3,7 +3,7 @@ import * as DB from "./db.js";
 import * as Auth from "./auth.js";
 import { h, card, btn, toast, sheet, confirmBox } from "./ui.js";
 import { canSeeRates } from "./incentive.js";
-import { compute, cargo, frame, coverage, ongoing, completed, missing, vesselOf, dt, dshort, dhm, hhmm, n0, n2, ms, iso, DAY, HR, catName, MON } from "./laytime.js";
+import { compute, cargo, frame, coverage, ongoing, completed, missing, vesselOf, dt, dshort, dhm, hhmm, n0, n2, n4, ms, iso, DAY, HR, catName, MON } from "./laytime.js";
 
 const isOM = () => ["admin", "om"].includes(Auth.role());
 const pad = (x) => String(x).padStart(2, "0");
@@ -35,12 +35,12 @@ export function dailyReport(id, date) {
   const miles = c.ev.filter((e) => e.milestone && ms(e.event_time) > from && ms(e.event_time) <= to).map((e) => ({ t: ms(e.event_time) + 1, row: [dshort(e.event_time), "", "", "", "", "Milestone", e.milestone] }));
   const sof = [...events, ...miles].sort((x, y) => x.t - y.t).map((x) => x.row);
   return h("div", { class: "rep" }, letterhead("DAILY LAYTIME REPORT", `Report No. ${no} · Coverage ${dt(from)} to ${dt(to)}`),
-    h("div", { class: "rep-two" }, kv([["Vessel", vesselOf(nm)], ["Shipment / Voyage", `${nm.shipment_no} / ${nm.voyage_no || ""}`], ["Stowage plan", `${n0(c.qty)} WMT`], ["C/P load rate", `${n0(c.rate)} WMT/day`], ["Laytime allowed", isNaN(c.allowed) ? "—" : `${dhm(c.allowed)} (${n2(c.allowed)} days)`]]),
+    h("div", { class: "rep-two" }, kv([["Vessel", vesselOf(nm)], ["Shipment / Voyage", `${nm.shipment_no} / ${nm.voyage_no || ""}`], ["Stowage plan", `${n0(c.qty)} WMT`], ["C/P load rate", `${n0(c.rate)} WMT/day`], ["Laytime allowed", isNaN(c.allowed) ? "—" : `${dhm(c.allowed)} (${n4(c.allowed)} days)`]]),
       kv([["Arrival", dt(c.arrival)], ["Notice of readiness", dt(c.nor)], ["Laytime commenced", isNaN(c.start) ? "Not yet" : dt(c.start)], ["Commenced loading", dt(c.commencedLoading)], ["Report cut-off", `${pad(new Date(to).getHours())}:${pad(new Date(to).getMinutes())}`]])),
     h("h4", {}, "Cargo (draft survey)"), kv([["Loaded in this report", `${n0(g.today)} WMT`], ["Previously loaded", `${n0(g.previous)} WMT`], ["Loaded to date", `${n0(g.toDate)} WMT (${(g.pct * 100).toFixed(1)}% of plan)`], ["Balance to load", `${n0(g.balance)} WMT`],
       ["Average per day since loading started", isNaN(avg) ? "—" : `${n0(avg)} WMT`], ["Truckloads to date", n0(g.tl)], ["Projected completion", isNaN(etc) ? "—" : dt(etc)]]),
     h("h4", {}, "Laytime"), tbl(["Activity", ">Elapsed (hh:mm)", ">Counted (hh:mm)", ">Not counted (hh:mm)"], stop, ["Total this report", hhmm(c.elapsedToday), hhmm(c.todayD * 24), hhmm(c.elapsedToday - c.todayD * 24)]),
-    kv([["Time used to date", started ? `${dhm(c.used)} (${n2(c.used)} days)` : "Laytime not started"], [c.remaining >= 0 ? "Time remaining" : "Time exceeded (demurrage)", started && !isNaN(c.allowed) ? dhm(Math.abs(c.remaining)) : "—"],
+    kv([["Time used to date", started ? `${dhm(c.used)} (${n4(c.used)} days)` : "Laytime not started"], [c.remaining >= 0 ? "Time remaining" : "Time exceeded (demurrage)", started && !isNaN(c.allowed) ? dhm(Math.abs(c.remaining)) : "—"],
       money && c.demRate && started ? [c.remaining >= 0 ? "Despatch if loading ended now (USD)" : "Demurrage so far (USD)", n2(c.remaining >= 0 ? c.despatch : c.demurrage)] : null]),
     h("h4", {}, "Statement of facts in this report"), tbl(["From", "Until", ">Hours", ">Factor", ">Counted", "Activity", "Remarks"], sof, null, "small"),
     h("h4", {}, "Draft survey"), tbl(["Report", "Survey as of", ">Loaded (WMT)", ">To date (WMT)", ">Balance (WMT)", ">Truckloads"], g.upto.map((r, i) => { const to2 = g.upto.slice(0, i + 1).reduce((s, x) => s + (+x.loaded_today_wmt || 0), 0); return [r.report_no, dt(r.survey_as_of), n0(r.loaded_today_wmt), n0(to2), n0(Math.max(0, g.plan - to2)), r.truckloads_today ? n0(r.truckloads_today) : ""]; }),
@@ -52,9 +52,9 @@ export function finalReport(id) {
   const nm = DB.get("nomination", id), c = compute(id), g = cargo(id), money = canSeeRates();
   const rows = c.rows.sort((a, b) => a.from - b.from).map((r) => [dshort(r.from), dshort(r.to), hhmm(r.dur / HR), r.fac, hhmm(r.counted / HR), r.cat, r.e.description || ""]);
   return h("div", { class: "rep" }, letterhead("LAYTIME COMPUTATION", `${vesselOf(nm)} · Voyage ${nm.voyage_no || ""} · Shipment ${nm.shipment_no}`),
-    h("div", { class: "rep-two" }, kv([["Vessel", vesselOf(nm)], ["Voyage", nm.voyage_no], ["Shipment", nm.shipment_no], ["Cargo", "Nickel ore in bulk (DSO)"], ["Quantity loaded (B/L)", `${n0(c.qty)} WMT`], ["C/P load rate", `${n0(c.rate)} WMT/day`], ["Laytime allowed", `${dhm(c.allowed)} (${n2(c.allowed)} days)`]]),
+    h("div", { class: "rep-two" }, kv([["Vessel", vesselOf(nm)], ["Voyage", nm.voyage_no], ["Shipment", nm.shipment_no], ["Cargo", "Nickel ore in bulk (DSO)"], ["Quantity loaded (B/L)", `${n0(c.qty)} WMT`], ["C/P load rate", `${n0(c.rate)} WMT/day`], ["Laytime allowed", `${dhm(c.allowed)} (${n4(c.allowed)} days)`]]),
       kv([["Arrival", dt(c.arrival)], ["Notice of readiness", dt(c.nor)], ["Laytime commenced", dt(c.start)], ["Commenced loading", dt(c.commencedLoading)], ["Laytime completed", dt(c.end)], ["Vessel sailed", dt(c.sailed)], ["Demurrage rate", money && c.demRate ? `USD ${n0(c.demRate)}/day` : ""]])),
-    h("h4", {}, "Result"), kv([["Laytime allowed", `${dhm(c.allowed)} (${n2(c.allowed)} days)`], ["Laytime used", `${dhm(c.used)} (${n2(c.used)} days)`], [c.remaining >= 0 ? "Time saved" : "Time lost", `${dhm(Math.abs(c.remaining))} (${n2(Math.abs(c.remaining))} days)`],
+    h("h4", {}, "Result"), kv([["Laytime allowed", `${dhm(c.allowed)} (${n4(c.allowed)} days)`], ["Laytime used", `${dhm(c.used)} (${n4(c.used)} days)`], [c.remaining >= 0 ? "Time saved" : "Time lost", `${dhm(Math.abs(c.remaining))} (${n4(Math.abs(c.remaining))} days)`],
       money && c.demRate ? [c.remaining >= 0 ? `Despatch earned (USD ${n0(c.despRate)}/day)` : "Demurrage payable (USD)", "USD " + n2(c.remaining >= 0 ? c.despatch : c.demurrage)] : null]),
     h("h4", {}, "Time sheet"), tbl(["From", "Until", ">Hours", ">Factor", ">Counted", "Activity", "Remarks"], rows, ["Laytime used", "", "", "", hhmm(c.used * 24), "", dhm(c.used)], "small"),
     h("h4", {}, "Draft survey"), tbl(["Report", "Survey as of", ">Loaded (WMT)", ">Truckloads"], g.all.map((r) => [r.report_no, dt(r.survey_as_of), n0(r.loaded_today_wmt), r.truckloads_today ? n0(r.truckloads_today) : ""]), ["Total", "", n0(g.toDate), n0(g.tl)], "small"),
@@ -100,10 +100,10 @@ export function completedList(root) {
     if (!list.length) return box.replaceChildren(h("p", { class: "muted" }, "No completed shipments yet. The Operations Manager completes a shipment from Daily entry or Daily laytime once all its SOF events are encoded."));
     const rows = list.map((nm) => ({ nm, c: compute(nm.id), g: cargo(nm.id) }));
     const tot = rows.reduce((s, x) => ({ saved: s.saved + x.c.saved, lost: s.lost + x.c.lost, d: s.d + x.c.despatch, m: s.m + x.c.demurrage }), { saved: 0, lost: 0, d: 0, m: 0 });
-    box.replaceChildren(h("p", { class: "sumline" }, h("b", {}, `${list.length} completed`), ` · time saved ${n2(tot.saved)} d · time lost ${n2(tot.lost)} d`, money ? ` · despatch USD ${n2(tot.d)} · demurrage USD ${n2(tot.m)}` : ""),
+    box.replaceChildren(h("p", { class: "sumline" }, h("b", {}, `${list.length} completed`), ` · time saved ${n4(tot.saved)} d · time lost ${n4(tot.lost)} d`, money ? ` · despatch USD ${n2(tot.d)} · demurrage USD ${n2(tot.m)}` : ""),
       h("div", { class: "vgrid" }, rows.map(({ nm, c, g }) => vcard(nm, [["Laytime commenced", dt(c.start)], ["Laytime completed", dt(c.end)], ["Vessel sailed", dt(c.sailed)],
-        ["Quantity (B/L)", c.qty ? `${n0(c.qty)} WMT` : ""], ["Laytime allowed", `${dhm(c.allowed)} (${n2(c.allowed)} d)`], ["Laytime used", `${dhm(c.used)} (${n2(c.used)} d)`],
-        [c.remaining >= 0 ? "Time saved" : "Time lost", `${dhm(Math.abs(c.remaining))} (${n2(Math.abs(c.remaining))} d)`, c.remaining < 0 ? "badtxt" : ""],
+        ["Quantity (B/L)", c.qty ? `${n0(c.qty)} WMT` : ""], ["Laytime allowed", isNaN(c.allowed) ? "No quantity or C/P rate on the nomination" : `${dhm(c.allowed)} (${n4(c.allowed)} d)`], ["Laytime used", `${dhm(c.used)} (${n4(c.used)} d)`],
+        isNaN(c.remaining) ? null : [c.remaining >= 0 ? "Time saved" : "Time lost", `${dhm(Math.abs(c.remaining))} (${n4(Math.abs(c.remaining))} d)`, c.remaining < 0 ? "badtxt" : ""],
         money ? [c.remaining >= 0 ? "Despatch (USD)" : "Demurrage (USD)", n2(c.remaining >= 0 ? c.despatch : c.demurrage)] : null, ["Loaded (draft survey)", g.toDate ? `${n0(g.toDate)} WMT` : ""]],
         [btn("Final report", () => printView(finalReport(nm.id)), "primary"), isOM() ? btn("Reopen", async () => { await reopen(nm); draw(); }) : ""], "done"))));
   };

@@ -9,9 +9,10 @@ export const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep
 export const dt = (s) => { const t = typeof s === "number" ? s : ms(s); if (isNaN(t)) return ""; const d = new Date(t); return `${pad(d.getDate())} ${MON[d.getMonth()]} ${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 export const dshort = (s) => { const t = typeof s === "number" ? s : ms(s); if (isNaN(t)) return ""; const d = new Date(t); return `${pad(d.getDate())} ${MON[d.getMonth()]} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 /** days -> "8d 14:04" */
-export const dhm = (days) => { const m = Math.round(Math.abs(days) * 1440), d = Math.floor(m / 1440), r = m % 1440; return `${days < 0 ? "-" : ""}${d}d ${pad(Math.floor(r / 60))}:${pad(r % 60)}`; };
-export const hhmm = (hours) => { const m = Math.round(Math.abs(hours) * 60); return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; };
+export const dhm = (days) => { const m = Math.floor(Math.abs(days) * 1440 + 1e-6), d = Math.floor(m / 1440), r = m % 1440; return `${days < 0 ? "-" : ""}${d}d ${pad(Math.floor(r / 60))}:${pad(r % 60)}`; };
+export const hhmm = (hours) => { const m = Math.floor(Math.abs(hours) * 60 + 1e-6); return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; };
 export const n2 = (x) => (+x || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const n4 = (x) => (+x || 0).toLocaleString(undefined, { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 export const n0 = (x) => Math.round(+x || 0).toLocaleString();
 
 export const cutoffOf = (nm) => { const c = String(nm?.day_cutoff || "").match(/^(\d{1,2}):?(\d{2})$/); if (c) return [+c[1], +c[2]]; const y = +String(nm?.eta || nm?.nomination_date || "").slice(0, 4); return y >= 2027 ? [7, 0] : [8, 0]; };
@@ -46,12 +47,12 @@ export function compute(id, asOf, win) {
   for (const e of f.ev) {
     const a = ms(e.event_time), b = ms(e.event_end); if (isNaN(a) || isNaN(b)) continue;
     const fac = e.factor === null || e.factor === undefined || e.factor === "" ? 0 : +e.factor, cat = catName(e.category_id) || "(no category)";
-    const A = isNaN(S) ? Infinity : Math.max(a, S), B = Math.min(b, lim), cnt = B > A ? (B - A) * fac : 0;   // counted ms, inside laytime only
+    const A = isNaN(S) ? Infinity : a, B = Math.min(b, lim), cnt = B > A ? (B - A) * fac : 0;   // every period counts at its own factor (as in the workbooks: a can test before laytime commenced counts at 25%); nothing counts after laytime completed
     used += cnt;
     rows.push({ e, from: a, to: b, dur: b - a, fac, counted: cnt, cat });
     if (win) {
       const wa = Math.max(a, win[0]), wb = Math.min(b, win[1]); if (wb > wa) {
-        const wA = isNaN(S) ? Infinity : Math.max(wa, S), wB = Math.min(wb, lim), wc = wB > wA ? (wB - wA) * fac : 0;
+        const wA = isNaN(S) ? Infinity : wa, wB = Math.min(wb, lim), wc = wB > wA ? (wB - wA) * fac : 0;
         const c = cats.get(cat) || { elapsed: 0, counted: 0, fac }; c.elapsed += wb - wa; c.counted += wc; cats.set(cat, c); today += wc; elapsedToday += wb - wa;
       }
     }
