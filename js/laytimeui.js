@@ -52,7 +52,7 @@ export function finalReport(id) {
   const rows = c.rows.sort((a, b) => a.from - b.from).map((r) => [dshort(r.from), dshort(r.to), hhmm(r.dur / HR), r.fac, hhmm(r.counted / HR), r.cat, r.e.description || ""]);
   return h("div", { class: "rep" }, letterhead("LAYTIME COMPUTATION", `${vesselOf(nm)} · Voyage ${nm.voyage_no || ""} · Shipment ${nm.shipment_no}`),
     h("div", { class: "rep-two" }, kv([["Vessel", vesselOf(nm)], ["Voyage", nm.voyage_no], ["Shipment", nm.shipment_no], ["Cargo", "Nickel ore in bulk (DSO)"], ["Quantity loaded (B/L)", `${n0(c.qty)} WMT`], ["C/P load rate", `${n0(c.rate)} WMT/day`], ["Laytime allowed", `${dhm(c.allowed)} (${n2(c.allowed)} days)`]]),
-      kv([["Arrival", dt(c.arrival)], ["Notice of readiness", dt(c.nor)], ["Laytime commenced", dt(c.start)], ["Commenced loading", dt(c.commencedLoading)], ["Laytime completed", dt(c.end)], ["Vessel sailed", dt(nm.sailed_at)], ["Demurrage rate", money && c.demRate ? `USD ${n0(c.demRate)}/day` : ""]])),
+      kv([["Arrival", dt(c.arrival)], ["Notice of readiness", dt(c.nor)], ["Laytime commenced", dt(c.start)], ["Commenced loading", dt(c.commencedLoading)], ["Laytime completed", dt(c.end)], ["Vessel sailed", dt(c.sailed)], ["Demurrage rate", money && c.demRate ? `USD ${n0(c.demRate)}/day` : ""]])),
     h("h4", {}, "Result"), kv([["Laytime allowed", `${dhm(c.allowed)} (${n2(c.allowed)} days)`], ["Laytime used", `${dhm(c.used)} (${n2(c.used)} days)`], [c.remaining >= 0 ? "Time saved" : "Time lost", `${dhm(Math.abs(c.remaining))} (${n2(Math.abs(c.remaining))} days)`],
       money && c.demRate ? [c.remaining >= 0 ? `Despatch earned (USD ${n0(c.despRate)}/day)` : "Demurrage payable (USD)", "USD " + n2(c.remaining >= 0 ? c.despatch : c.demurrage)] : null]),
     h("h4", {}, "Time sheet"), tbl(["From", "Until", ">Hours", ">Factor", ">Counted", "Activity", "Remarks"], rows, ["Laytime used", "", "", "", hhmm(c.used * 24), "", dhm(c.used)], "small"),
@@ -69,15 +69,14 @@ export function dailyLaytime(root) {
   const date = h("input", { type: "date", value: pref("lt_date", ymd(Date.now() >= cut ? Date.now() : Date.now() - DAY)), onchange: () => { setPref("lt_date", date.value); draw(); } }), box = h("div", {});
   const draw = () => {
     const list = ongoing();
-    if (!list.length) return box.replaceChildren(h("p", { class: "muted" }, "No ongoing shipments. A shipment appears here as soon as it is nominated and stays until it is completed."));
+    if (!list.length) return box.replaceChildren(h("p", { class: "muted" }, "No ongoing shipments. A shipment appears here as soon as it is nominated and stays until its SOF states Laytime Completed."));
     box.replaceChildren(h("div", { class: "tbl" }, h("table", {}, h("thead", {}, h("tr", {}, ["Shipment", "Vessel", "Voyage", "Laytime commenced", ">Used", ">Allowed", ">Remaining", ">Loaded (WMT)", "Projected completion", ""].map((x) => h("th", { class: x.startsWith(">") ? "r" : "" }, x.replace(/^>/, ""))))),
       h("tbody", {}, list.map((nm) => {
         const [from, to] = coverage(nm, date.value), c = compute(nm.id, to, [from, to]), g = cargo(nm.id, [from, to], to), started = !isNaN(c.start) && c.start < to;
         const days = !isNaN(ms(c.commencedLoading)) ? Math.max(0.01, (to - ms(c.commencedLoading)) / DAY) : NaN, avg = g.toDate && days ? g.toDate / days : NaN;
         return h("tr", {}, h("td", {}, nm.shipment_no), h("td", {}, vesselOf(nm)), h("td", {}, nm.voyage_no || ""), h("td", {}, isNaN(c.start) ? "Not yet" : dshort(c.start)), h("td", { class: "r" }, started ? dhm(c.used) : "—"), h("td", { class: "r" }, isNaN(c.allowed) ? "—" : dhm(c.allowed)),
           h("td", { class: "r " + (started && c.remaining < 0 ? "badtxt" : "") }, started && !isNaN(c.allowed) ? (c.remaining < 0 ? "-" : "") + dhm(Math.abs(c.remaining)) : "—"), h("td", { class: "r" }, `${n0(g.toDate)} (${(g.pct * 100).toFixed(0)}%)`),
-          h("td", {}, g.balance && avg ? dshort(to + (g.balance / avg) * DAY) : g.toDate ? "Complete" : "—"), h("td", { class: "acts" }, btn("Daily report", () => printView(dailyReport(nm.id, date.value)), "primary"),
-            isOM() ? btn("Complete…", () => completeDialog(nm.id, draw)) : ""));
+          h("td", {}, g.balance && avg ? dshort(to + (g.balance / avg) * DAY) : g.toDate ? "Complete" : "—"), h("td", { class: "acts" }, btn("Daily report", () => printView(dailyReport(nm.id, date.value)), "primary")));
       })))), h("p", { class: "muted small" }, "Cut-off 08:00 for 2026 shipments (07:00 from 2027). Each report covers the 24 hours before the cut-off. Laytime counts the SOF periods times their factor, like the laytime workbooks."));
   };
   root.append(card("Daily laytime", h("div", { class: "bar" }, "Report day (ends at the cut-off)", date), box)); draw();
@@ -89,13 +88,13 @@ export function completedList(root) {
   const box = h("div", {}), money = canSeeRates();
   const draw = () => {
     const list = completed();
-    if (!list.length) return box.replaceChildren(h("p", { class: "muted" }, "No completed shipments yet. Complete a shipment from Daily laytime once its laytime completed time is known from the SOF."));
+    if (!list.length) return box.replaceChildren(h("p", { class: "muted" }, "No completed shipments yet. A shipment moves here automatically once its SOF has the Laytime Completed event."));
     const rows = list.map((nm) => ({ nm, c: compute(nm.id) }));
     const tot = rows.reduce((s, x) => ({ saved: s.saved + x.c.saved, lost: s.lost + x.c.lost, d: s.d + x.c.despatch, m: s.m + x.c.demurrage }), { saved: 0, lost: 0, d: 0, m: 0 });
     box.replaceChildren(h("div", { class: "tbl" }, h("table", {}, h("thead", {}, h("tr", {}, ["Shipment", "Vessel", "Voyage", "Laytime commenced", "Laytime completed", ">Allowed (d)", ">Used (d)", ">Saved (d)", ">Lost (d)", ...(money ? [">Despatch (USD)", ">Demurrage (USD)"] : []), ""].map((x) => h("th", { class: x.startsWith(">") ? "r" : "" }, x.replace(/^>/, ""))))),
       h("tbody", {}, rows.map(({ nm, c }) => h("tr", { onclick: () => printView(finalReport(nm.id)) }, h("td", {}, nm.shipment_no), h("td", {}, vesselOf(nm)), h("td", {}, nm.voyage_no || ""), h("td", {}, dshort(c.start)), h("td", {}, dshort(c.end)),
         h("td", { class: "r" }, n2(c.allowed)), h("td", { class: "r" }, n2(c.used)), h("td", { class: "r" }, n2(c.saved)), h("td", { class: "r" }, n2(c.lost)), ...(money ? [h("td", { class: "r" }, n2(c.despatch)), h("td", { class: "r" }, n2(c.demurrage))] : []),
-        h("td", { class: "acts" }, btn("Final report", (e) => { e.stopPropagation(); printView(finalReport(nm.id)); }, "primary"), isOM() ? btn("Reopen", async (e) => { e.stopPropagation(); await reopen(nm); draw(); }) : "")))),
+        h("td", { class: "acts" }, btn("Final report", (e) => { e.stopPropagation(); printView(finalReport(nm.id)); }, "primary"))))),
       h("tfoot", {}, h("tr", {}, h("td", {}, "Total"), h("td", { colspan: 6 }, ""), h("td", { class: "r" }, n2(tot.saved)), h("td", { class: "r" }, n2(tot.lost)), ...(money ? [h("td", { class: "r" }, n2(tot.d)), h("td", { class: "r" }, n2(tot.m))] : []), h("td", {}, ""))))));
   };
   root.append(card("Completed shipments", box)); draw();

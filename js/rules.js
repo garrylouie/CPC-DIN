@@ -6,7 +6,7 @@ import { isNum, validDate, validPeriod, today } from "./util.js";
 import { isLate, schemeOn, shiftsOf, canApproveLate } from "./incentive.js";
 import * as Auth from "./auth.js";
 export const isOM = () => ["admin", "om"].includes(Auth.role());
-export const nomDone = (id) => DB.get("nomination", id)?.state === "completed";
+export const nomDone = (id) => DB.live("sof_event").some((e) => e.nomination_id === id && e.milestone === "Laytime Completed");
 const empty = (v) => v == null || v === "";
 export const labelOf = (t, row) => (row ? String(row[SCHEMA[t].label] ?? "") : "");
 

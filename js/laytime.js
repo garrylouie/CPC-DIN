@@ -20,18 +20,21 @@ export const coverage = (nm, date) => { const [h, m] = cutoffOf(nm), to = ms(`${
 export const catName = (id) => DB.get("activity_category", id)?.name || "";
 
 export const eventsOf = (id) => DB.live("sof_event").filter((r) => r.nomination_id === id && r.event_time).sort((a, b) => ms(a.event_time) - ms(b.event_time) || (ms(a.event_end) || 0) - (ms(b.event_end) || 0));
-export const ongoing = () => DB.live("nomination").filter((n) => n.state !== "completed").sort((a, b) => String(a.eta || "").localeCompare(String(b.eta || "")));
-export const completed = () => DB.live("nomination").filter((n) => n.state === "completed").sort((a, b) => String(b.laytime_end_override || b.completed_at || "").localeCompare(String(a.laytime_end_override || a.completed_at || "")));
+const doneIds = () => new Set(DB.live("sof_event").filter((e) => e.milestone === "Laytime Completed" && e.event_time).map((e) => e.nomination_id));
+const endOf = (id) => ms(eventsOf(id).find((e) => e.milestone === "Laytime Completed")?.event_time);
+/** a shipment is completed only when its SOF states "Laytime Completed"; nothing is stored separately */
+export const ongoing = () => { const d = doneIds(); return DB.live("nomination").filter((n) => !d.has(n.id)).sort((a, b) => String(a.eta || "").localeCompare(String(b.eta || ""))); };
+export const completed = () => { const d = doneIds(); return DB.live("nomination").filter((n) => d.has(n.id)).sort((a, b) => endOf(b.id) - endOf(a.id)); };
 export const vesselOf = (nm) => DB.get("vessel", nm?.vessel_id)?.name || "";
 
 /** start, end, allowed days for a shipment (the nomination fields win; the SOF milestones fill in) */
 export function frame(id) {
   const nm = DB.get("nomination", id), ev = eventsOf(id), mile = (k) => ev.find((e) => e.milestone === k)?.event_time;
-  const start = ms(nm?.laytime_start_override || mile("Laytime Commenced")), end = ms(nm?.laytime_end_override || mile("Laytime Completed"));
+  const start = ms(mile("Laytime Commenced")), end = ms(mile("Laytime Completed"));
   const qty = +nm?.bl_qty_wmt || +nm?.stowage_plan_wmt || 0, rate = +nm?.cp_load_rate_wmt_day || 0;
   const firstLoad = ev.find((e) => /^loading$/i.test(catName(e.category_id)) && +e.factor > 0);
   return { nm, ev, start, end, allowed: rate ? qty / rate : NaN, qty, rate, arrival: ev[0]?.event_time, nor: ev.find((e) => /NOR|notice of readiness/i.test(`${e.milestone || ""} ${e.description || ""}`))?.event_time,
-    commencedLoading: mile("Commenced Loading") || firstLoad?.event_time };
+    sailed: mile("Vessel Sailed"), commencedLoading: mile("Commenced Loading") || firstLoad?.event_time };
 }
 
 /** Laytime up to `asOf` (ms). window [from,to] (optional) gives the figures of one report day. */

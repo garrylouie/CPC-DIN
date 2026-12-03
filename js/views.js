@@ -13,7 +13,8 @@ import { today, n0, cap, MONTHS } from "./util.js";
 import { VERSION } from "./config.js";
 import { summary, canSeeRates, lateList } from "./incentive.js";
 import { n2 } from "./util.js";
-import { dailyLaytime, completedList, completeDialog } from "./laytimeui.js";
+import { ongoing } from "./laytime.js";
+import { dailyLaytime, completedList } from "./laytimeui.js";
 
 const pref = (k, d) => localStorage.getItem("cpcdin_" + k) || d, setPref = (k, v) => localStorage.setItem("cpcdin_" + k, v);
 
@@ -190,7 +191,7 @@ function lateSheet() {
 
 /** SMD daily entry: pick the shipment and the day, then key SOF events, LCT trips and the daily draft survey. Rows carry the shipment and date by default. */
 function smdEntry(root, changed) {
-  const noms = DB.live("nomination").filter((n) => n.state !== "completed").sort((a, b) => String(b.eta || b.nomination_date || "").localeCompare(String(a.eta || a.nomination_date || "")) || String(b.shipment_no).localeCompare(String(a.shipment_no)));
+  const noms = ongoing().sort((a, b) => String(b.eta || b.nomination_date || "").localeCompare(String(a.eta || a.nomination_date || "")) || String(b.shipment_no).localeCompare(String(a.shipment_no)));
   const vname = (n) => DB.get("vessel", n.vessel_id)?.name || "";
   const jump = () => {   // open the shipment on a day that has its records: its last SOF day, else today
     const ds = DB.live("sof_event").filter((r) => r.nomination_id === nom.value && r.event_time).map((r) => String(r.event_time).slice(0, 10)).sort();
@@ -223,8 +224,7 @@ function smdEntry(root, changed) {
     if (!nom.value) { sum.replaceChildren(); return box.replaceChildren(h("p", { class: "muted" }, DB.live("nomination").length ? "No ongoing shipments. Completed shipments are under Completed." : "Add the vessel nomination first under Master data → SMD → Nomination.")); }
     [...nom.options].forEach((o) => { const x = DB.get("nomination", o.value); if (x) o.textContent = `${x.shipment_no} · ${vname(x)}${x.state ? " · " + x.state : ""}`; });
     const nm = DB.get("nomination", nom.value), om = ["admin", "om"].includes(Auth.role());
-    status.replaceChildren(h("span", { class: "chip" }, cap(nm?.state || "open")),
-      om && nm ? btn("Complete shipment…", () => completeDialog(nm.id, changed), "primary") : "");
+    status.replaceChildren(h("span", { class: "chip" }, cap(nm?.state || "open")));
     const trips = rowsOf.lct_trip(), open = mine("lct_trip").filter((r) => r.loading_start && !r.return_arrival && !r.cast_off).length;
     const ds = mine("draft_survey_report").filter((r) => day(r.survey_as_of) <= date.value), dsToday = rowsOf.draft_survey_report();
     sum.replaceChildren(h("b", {}, `${rowsOf.sof_event().length} SOF event(s)`), ` · ${trips.length} LCT trip(s), ${n0(trips.reduce((s, r) => s + n(r.tl_cpc) + n(r.tl_mmo), 0))} truckloads`,
