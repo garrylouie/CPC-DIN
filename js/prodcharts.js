@@ -3,7 +3,7 @@
 import * as DB from "./db.js";
 import { h, card } from "./ui.js";
 
-const C = ["#257de0", "#f47230", "#00b894"], INK = "#191919", INK2 = "#666666", GRID = "#e6e8ec";
+export const C = ["#257de0", "#f47230", "#00b894"], INK = "#191919", INK2 = "#666666", GRID = "#e6e8ec";
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const n0 = (x) => (isFinite(x) ? Math.round(x).toLocaleString("en-US") : "—");
 const n2 = (x) => (isFinite(x) ? x.toFixed(2) : "—");
@@ -34,12 +34,12 @@ export function monthly(year) {
 
 /** a tooltip that follows the pointer inside the chart box */
 function tip(box) { const t = h("div", { class: "ctip" }); box.append(t); return { show: (e, html) => { t.innerHTML = html; t.style.display = "block"; const r = box.getBoundingClientRect(); t.style.left = Math.min(e.clientX - r.left + 12, r.width - 190) + "px"; t.style.top = e.clientY - r.top + 12 + "px"; }, hide: () => (t.style.display = "none") }; }
-const legend = (items) => h("div", { class: "clegend" }, items.map(([c, l]) => h("span", {}, h("i", { style: `background:${c}` }), l)));
+export const legend = (items) => h("div", { class: "clegend" }, items.map(([c, l]) => h("span", {}, h("i", { style: `background:${c}` }), l)));
 
 /** grouped bars: groups = months, series = [{ name, color, get(month) }] */
-function bars(M, series, unit, fmt = n0) {
+export function bars(M, series, unit, fmt = n0, ref = null) {
   const W = 640, H = 240, L = 48, B = 26, T = 10, R = 8, pw = W - L - R, ph = H - T - B;
-  const max = nice(Math.max(1, ...M.flatMap((m) => series.map((s) => s.get(m))))), y = (v) => T + ph - (v / max) * ph;
+  const max = nice(Math.max(1, ...M.flatMap((m) => series.map((s) => s.get(m))).filter(isFinite)) / 4) * 4, y = (v) => T + ph - (v / max) * ph;
   const gw = pw / Math.max(1, M.length), bw = Math.min(28, (gw - 10) / series.length - 2);
   const box = h("div", { class: "cbox" }), tt = tip(box), svg = S("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart" });
   for (let i = 0; i <= 4; i++) { const v = (max / 4) * i; svg.append(S("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: GRID }), S("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", fill: INK2, "font-size": 11 }, short(v))); }
@@ -52,6 +52,7 @@ function bars(M, series, unit, fmt = n0) {
     hit.addEventListener("mousemove", (e) => tt.show(e, `<b>${m.label}</b>` + series.map((s) => `<div><i style="background:${s.color}"></i>${s.name}: ${fmt(s.get(m))} ${unit}</div>`).join("")));
     hit.addEventListener("mouseleave", tt.hide); svg.append(hit);
   });
+  if (ref && isFinite(ref.value)) svg.append(S("line", { x1: L, x2: W - R, y1: y(ref.value), y2: y(ref.value), stroke: INK, "stroke-dasharray": "4 3" }), S("text", { x: W - R, y: y(ref.value) - 4, "text-anchor": "end", fill: INK, "font-size": 11, stroke: "#fff", "stroke-width": 3, "paint-order": "stroke" }, `${ref.label} ${fmt(ref.value)}`));
   svg.append(S("line", { x1: L, x2: W - R, y1: T + ph, y2: T + ph, stroke: INK2 }));
   box.append(svg); return box;
 }
@@ -59,7 +60,7 @@ function bars(M, series, unit, fmt = n0) {
 /** lines: series = [{ name, color, get(month) -> number or NaN }] */
 function lines(M, series, unit, fmt = n0) {
   const W = 640, H = 240, L = 48, B = 26, T = 10, R = 70, pw = W - L - R, ph = H - T - B;
-  const vals = M.flatMap((m) => series.map((s) => s.get(m))).filter(isFinite), max = nice(Math.max(0.01, ...vals)), y = (v) => T + ph - (v / max) * ph;
+  const vals = M.flatMap((m) => series.map((s) => s.get(m))).filter(isFinite), max = nice(Math.max(0.01, ...vals) / 4) * 4, y = (v) => T + ph - (v / max) * ph;
   const x = (i) => L + (M.length < 2 ? pw / 2 : (pw * i) / (M.length - 1));
   const box = h("div", { class: "cbox" }), tt = tip(box), svg = S("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart" });
   for (let i = 0; i <= 4; i++) { const v = (max / 4) * i; svg.append(S("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: GRID }), S("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", fill: INK2, "font-size": 11 }, short(v))); }
@@ -84,7 +85,12 @@ function lines(M, series, unit, fmt = n0) {
   box.append(svg); return box;
 }
 
-const panel = (title, sub, chart, leg) => h("div", { class: "cpanel" }, h("div", { class: "ctitle" }, title), sub ? h("div", { class: "csub" }, sub) : "", leg || "", chart);
+/** KPI cards: [{ label, value, unit, sub }] */
+export const kpiCards = (items) => h("div", { class: "kcards" }, items.filter(Boolean).map((k) => h("div", { class: "kcard" + (k.tone ? " " + k.tone : "") }, h("div", { class: "klab" }, k.label),
+  h("div", { class: "kval" }, k.value, k.unit ? h("span", { class: "kunit" }, " " + k.unit) : ""), k.sub ? h("div", { class: "ksub" }, k.sub) : "")));
+/** a dashboard section: title row with optional tools on the right */
+export const section = (title, sub, tools, ...kids) => h("div", { class: "dsec" }, h("div", { class: "dhead" }, h("div", {}, h("div", { class: "dtitle" }, title), sub ? h("div", { class: "dsub" }, sub) : ""), tools || ""), ...kids);
+export const panel = (title, sub, chart, leg) => h("div", { class: "cpanel" }, h("div", { class: "ctitle" }, title), sub ? h("div", { class: "csub" }, sub) : "", leg || "", chart);
 
 /** the charts and KPI table for Monthly production */
 export function productionCharts(root) {
@@ -94,10 +100,19 @@ export function productionCharts(root) {
   const draw = () => {
     if (!years.length) return body.replaceChildren(h("p", { class: "muted" }, "No monthly production yet."));
     const { names, M } = monthly(pick.value), ops = names.slice(0, 3);
+    const pc = (a, b) => (b > 0 ? Math.round((a / b) * 100) + "%" : "—"), best = M.reduce((a, m) => (m.all.ore / m.days > a.all.ore / a.days ? m : a), M[0]);
     const sr = (o) => (o.ore > 0 ? o.waste / o.ore : NaN), tot = M.reduce((a, m) => ({ ore: a.ore + m.all.ore, waste: a.waste + m.all.waste, days: a.days + m.days, trips: a.trips + m.all.trips }), { ore: 0, waste: 0, days: 0, trips: 0 });
     const opSeries = ops.map((n, i) => ({ name: n, color: C[i], get: (m) => m.by[n].ore + m.by[n].waste }));
     body.replaceChildren(
-      h("div", { class: "ckpis" }, [["Ore mined", `${n0(tot.ore)} WMT`], ["Waste", `${n0(tot.waste)} WMT`], ["Stripping ratio", `${n2(tot.waste / tot.ore)} : 1`], ["Ore per day", `${n0(tot.ore / tot.days)} WMT`]].map(([k, v]) => h("div", {}, h("span", {}, k), h("b", {}, v)))),
+      kpiCards([
+        { label: "Ore mined", value: n0(tot.ore), unit: "WMT", sub: `avg ${n0(tot.ore / M.length)} per month` },
+        { label: "Limonite", value: n0(M.reduce((a, m) => a + m.all.lim, 0)), unit: "WMT", sub: `${pc(M.reduce((a, m) => a + m.all.lim, 0), tot.ore)} of ore` },
+        { label: "Saprolite", value: n0(M.reduce((a, m) => a + m.all.sap, 0)), unit: "WMT", sub: `${pc(M.reduce((a, m) => a + m.all.sap, 0), tot.ore)} of ore` },
+        { label: "Waste", value: n0(tot.waste), unit: "WMT", sub: `avg ${n0(tot.waste / M.length)} per month` },
+        { label: "Material moved", value: n0(tot.ore + tot.waste), unit: "WMT", sub: ops.map((n) => `${n} ${pc(M.reduce((a, m) => a + m.by[n].ore + m.by[n].waste, 0), tot.ore + tot.waste)}`).join(" · ") },
+        { label: "Stripping ratio", value: n2(tot.waste / tot.ore), unit: ": 1", sub: "waste ÷ ore, year to date" },
+        { label: "Ore per day", value: n0(tot.ore / tot.days), unit: "WMT", sub: `peak ${best.label} ${n0(best.all.ore / best.days)}` },
+        { label: "Trips", value: n0(tot.trips), sub: `avg ${n0(tot.trips / tot.days)} per day` }]),
       h("div", { class: "cgrid" },
         panel("Material movement per contractor", "Ore + waste moved, WMT per month", bars(M, opSeries, "WMT"), legend(opSeries.map((s) => [s.color, s.name]))),
         panel("Monthly production trend", "Ore mined, WMT per month (all contractors)", lines(M, [{ name: "Limonite", color: C[0], get: (m) => m.all.lim }, { name: "Saprolite", color: C[1], get: (m) => m.all.sap }, { name: "Total ore", color: C[2], get: (m) => m.all.ore }], "WMT"),
@@ -106,13 +121,12 @@ export function productionCharts(root) {
           legend([...ops.slice(0, 2).map((n, i) => [C[i], n]), [C[2], "All contractors"]])),
         panel("Daily averages per month", "WMT per calendar day (month to date for the current month)", bars(M, [{ name: "Ore", color: C[0], get: (m) => m.all.ore / m.days }, { name: "Waste", color: C[1], get: (m) => m.all.waste / m.days }], "WMT/day"),
           legend([[C[0], "Ore per day"], [C[1], "Waste per day"]]))),
-      h("h4", {}, "Monthly summary"),
-      h("div", { class: "tbl" }, h("table", { class: "rep-t small" },
+      section("Monthly summary", "WMT per month; daily figures per calendar day", null, h("div", { class: "tbl" }, h("table", { class: "rep-t small" },
         h("thead", {}, h("tr", {}, ["Month", "Days", ...ops.flatMap((n) => [`${n} ore`, `${n} waste`]), "Limonite", "Saprolite", "Total ore", "Total waste", "Material moved", "Stripping ratio", "Ore / day", "Waste / day", "Trips / day"].map((x, i) => h("th", { class: i ? "r" : "" }, x)))),
         h("tbody", {}, M.map((m) => h("tr", {}, [m.label, m.days, ...ops.flatMap((n) => [n0(m.by[n].ore), n0(m.by[n].waste)]), n0(m.all.lim), n0(m.all.sap), n0(m.all.ore), n0(m.all.waste), n0(m.all.ore + m.all.waste), n2(sr(m.all)), n0(m.all.ore / m.days), n0(m.all.waste / m.days), n0(m.all.trips / m.days)].map((x, i) => h("td", { class: i ? "r" : "" }, String(x)))))),
         h("tfoot", {}, h("tr", {}, ["Year to date", tot.days, ...ops.flatMap((n) => [n0(M.reduce((s, m) => s + m.by[n].ore, 0)), n0(M.reduce((s, m) => s + m.by[n].waste, 0))]), n0(M.reduce((s, m) => s + m.all.lim, 0)), n0(M.reduce((s, m) => s + m.all.sap, 0)), n0(tot.ore), n0(tot.waste), n0(tot.ore + tot.waste), n2(tot.waste / tot.ore), n0(tot.ore / tot.days), n0(tot.waste / tot.days), n0(tot.trips / tot.days)].map((x, i) => h("th", { class: i ? "r" : "" }, String(x))))))),
-      h("p", { class: "muted small" }, "Days = calendar days of the month (to today for the current month), counted only for months with production rows. Waste includes topsoil. Stripping ratio = waste WMT ÷ ore WMT."));
+      h("p", { class: "muted small" }, "Days = calendar days of the month (to today for the current month), counted only for months with production rows. Waste includes topsoil. Stripping ratio = waste WMT ÷ ore WMT.")));
   };
-  root.append(card("Production charts", h("div", { class: "bar" }, "Year", pick), body)); draw();
+  root.append(h("div", { class: "dash" }, section("Production dashboard", "Monthly production by contractor", h("label", { class: "row" }, "Year ", pick), body))); draw();
   DB.subscribe((t) => { if (root.isConnected && t === "mpd_production") draw(); });
 }

@@ -98,3 +98,13 @@ tr.dragrow { cursor:grab; } tr.dragrow.over td { background:#e8eefc; } td.grip {
 .ctip i,.clegend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .clegend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:#191919;margin:2px 0 4px}
 .ckpis{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0}.ckpis>div{border:1px solid #e6e8ec;border-radius:8px;padding:8px 12px;background:#fff;min-width:150px}.ckpis span{display:block;font-size:12px;color:#666}.ckpis b{font-size:18px;color:#191919}
+
+.dash{display:flex;flex-direction:column;gap:14px;margin-bottom:12px}
+.dsec{background:#f6f8fb;border:1px solid #e3e8ef;border-radius:12px;padding:14px}
+.dhead{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.dtitle{font-size:18px;font-weight:700;color:#0f1d3d}.dsub{font-size:12px;color:#666}
+.kcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-bottom:12px}
+.kcard{background:#fff;border:1px solid #e3e8ef;border-left:4px solid #1f3a7a;border-radius:10px;padding:10px 12px;box-shadow:0 1px 2px rgba(15,29,61,.05)}
+.kcard.good{border-left-color:#008a17}.kcard.bad{border-left-color:#c0392b}
+.klab{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#666}.kval{font-size:22px;font-weight:700;color:#191919;margin-top:2px;white-space:nowrap}.kunit{font-size:12px;font-weight:500;color:#666}.ksub{font-size:12px;color:#666;margin-top:2px}
+.dsec .cgrid{margin:0}.dsec .cpanel{box-shadow:0 1px 2px rgba(15,29,61,.05)}.dsec .tbl{background:#fff;border-radius:8px}

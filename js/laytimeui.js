@@ -3,6 +3,7 @@ import * as DB from "./db.js";
 import * as Auth from "./auth.js";
 import { h, card, btn, toast, sheet, confirmBox } from "./ui.js";
 import { canSeeRates } from "./incentive.js";
+import { bars, panel, legend, C, kpiCards, section } from "./prodcharts.js";
 import { compute, cargo, frame, coverage, ongoing, completed, missing, vesselOf, dt, dshort, dhm, hhmm, n0, n2, n4, ms, iso, DAY, HR, catName, MON } from "./laytime.js";
 
 const isOM = () => ["admin", "om"].includes(Auth.role());
@@ -106,6 +107,21 @@ function kpiTable(K, money) {
   return tbl(head, body, foot, "small kpi");
 }
 
+/** charts of the KPI table: one panel per KPI, shipments in loading order; a dashed line marks the average */
+function kpiCharts(K, money) {
+  const M = K.map((k) => ({ label: k.nm.shipment_no, k })), avg = (f) => { const v = K.map(f).filter((x) => isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : NaN; };
+  const f2 = (x) => (isFinite(x) ? x.toFixed(2) : "—"), f4 = (x) => (isFinite(x) ? x.toFixed(4) : "—");
+  const one = (name, get, unit, fmt, title, sub, ref = true) => panel(title, sub, bars(M, [{ name, color: C[0], get: (m) => get(m.k) }], unit, fmt, ref ? { value: avg(get), label: "avg" } : null));
+  return h("div", { class: "cgrid" },
+    one("Quantity", (k) => k.c.qty, "WMT", undefined, "Quantity loaded", "B/L quantity per shipment, WMT"),
+    one("Loading duration", (k) => k.dur, "days", f2, "Loading duration", "Commenced to completed loading, calendar days"),
+    one("Loading rate", (k) => k.rate, "WMT/day", undefined, "Loading rate", "Quantity ÷ loading duration, WMT per calendar day"),
+    panel("Laytime allowed vs time used", "Days per shipment", bars(M, [{ name: "Laytime allowed", color: C[0], get: (m) => m.k.c.allowed }, { name: "Time used", color: C[1], get: (m) => m.k.c.used }], "days", f4),
+      legend([[C[0], "Laytime allowed"], [C[1], "Time used"]])),
+    one("Time saved", (k) => k.c.saved - k.c.lost, "days", f4, "Time saved", "Allowed − used, days (below zero = time lost)"),
+    money ? one("Despatch", (k) => k.c.despatch - k.c.demurrage, "USD", undefined, "Despatch earned", "USD per shipment (below zero = demurrage)") : "");
+}
+
 /** Gantt: arrival to sailing per shipment, coloured by stage */
 function gantt(K) {
   const st = (k) => [k.arr, k.lcS, k.cl, k.cc, k.lcE, k.sail].filter((x) => !isNaN(x)), lo = Math.min(...K.flatMap(st)), hi = Math.max(...K.flatMap(st));
@@ -134,8 +150,25 @@ export function completedList(root) {
     const rows = list.map((nm) => ({ nm, c: compute(nm.id), g: cargo(nm.id) }));
     const tot = rows.reduce((s, x) => ({ saved: s.saved + x.c.saved, lost: s.lost + x.c.lost, d: s.d + x.c.despatch, m: s.m + x.c.demurrage }), { saved: 0, lost: 0, d: 0, m: 0 });
     const K = list.map(kpi).sort((a, b) => (a.cl || a.arr) - (b.cl || b.arr));
-    box.replaceChildren(h("div", { class: "bar" }, h("b", {}, "Summary of completed shipments"), btn("Print summary", () => printView(summaryReport(K, money)), "primary")), h("div", { class: "tbl" }, kpiTable(K, money)),
-      h("h4", {}, "Shipment timeline (actual dates)"), gantt(K), h("h4", {}, "Per shipment"),
+    const dday = (t) => (isFinite(t) ? new Date(t).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—");
+    const av = (f) => { const v = K.map(f).filter((x) => isFinite(x)); return v.length ? v.reduce((p, q) => p + q, 0) / v.length : NaN; }, sm = (f) => K.reduce((p, k) => p + (isFinite(f(k)) ? f(k) : 0), 0);
+    const qty = sm((k) => k.c.qty), days = sm((k) => k.dur), durs = K.map((k) => k.dur).filter(isFinite), lo = Math.min(...K.map((k) => k.cl).filter(isFinite)), hi = Math.max(...K.map((k) => k.cc).filter(isFinite));
+    box.replaceChildren(h("div", { class: "dash" },
+      section("Shipment performance", `${K.length} completed shipment(s) · loading ${dday(lo)} to ${dday(hi)}`, btn("Print summary", () => printView(summaryReport(K, money)), "primary"),
+        kpiCards([
+          { label: "Shipments completed", value: String(K.length), sub: `${n0(sm((k) => k.c.ev.length))} SOF events` },
+          { label: "Total quantity", value: n0(qty), unit: "WMT", sub: `avg ${n0(qty / K.length)} per shipment` },
+          { label: "Loading duration", value: n2(av((k) => k.dur)), unit: "days avg", sub: durs.length ? `range ${n2(Math.min(...durs))} – ${n2(Math.max(...durs))} days` : "" },
+          { label: "Loading rate", value: n0(qty / days), unit: "WMT/day", sub: `avg of shipments ${n0(av((k) => k.rate))}` },
+          { label: "Laytime allowed", value: n2(sm((k) => k.c.allowed)), unit: "days", sub: `avg ${n2(av((k) => k.c.allowed))} per shipment` },
+          { label: "Time used", value: n2(sm((k) => k.c.used)), unit: "days", sub: `avg ${n2(av((k) => k.c.used))} per shipment` },
+          { label: "Time saved", value: n2(tot.saved), unit: "days", sub: tot.lost ? `time lost ${n2(tot.lost)} days` : `avg ${n2(tot.saved / K.length)} per shipment`, tone: "good" },
+          money ? { label: "Despatch earned", value: n0(tot.d), unit: "USD", sub: `avg ${n0(tot.d / K.length)} per shipment`, tone: "good" } : null,
+          money ? { label: "Demurrage paid", value: n0(tot.m), unit: "USD", sub: tot.m ? `${K.filter((k) => k.c.demurrage).length} shipment(s)` : "none", tone: tot.m ? "bad" : "" } : null]),
+        kpiCharts(K, money)),
+      section("Shipment timeline", "Actual dates, arrival to sailing", null, h("div", { class: "cpanel" }, gantt(K))),
+      section("Key performance by shipment", null, null, h("div", { class: "tbl" }, kpiTable(K, money)))),
+      h("h4", {}, "Per shipment"),
       h("p", { class: "sumline" }, h("b", {}, `${list.length} completed`), ` · time saved ${n4(tot.saved)} d · time lost ${n4(tot.lost)} d`, money ? ` · despatch USD ${n2(tot.d)} · demurrage USD ${n2(tot.m)}` : ""),
       h("div", { class: "vgrid" }, rows.map(({ nm, c, g }) => vcard(nm, [["Laytime commenced", dt(c.start)], ["Laytime completed", dt(c.end)], ["Vessel sailed", dt(c.sailed)],
         ["Quantity (B/L)", c.qty ? `${n0(c.qty)} WMT` : ""], ["Laytime allowed", isNaN(c.allowed) ? "No quantity or C/P rate on the nomination" : `${dhm(c.allowed)} (${n4(c.allowed)} d)`], ["Laytime used", `${dhm(c.used)} (${n4(c.used)} d)`],
