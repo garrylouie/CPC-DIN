@@ -96,7 +96,7 @@ export function master(root) {
   const redraw = () => { root.replaceChildren(); master(root); };
   const gtabs = h("div", { class: "tabs" }, DEPTS_NOW().map(([k, l]) => h("button", { class: k === g ? "on" : "", onclick: () => { setPref("mgroup", k); setPref("master", inGroup(k)[0]); redraw(); } }, l)));
   const ttabs = h("div", { class: "tabs sub" }, names.map((m) => h("button", { class: m === t ? "on" : "", onclick: () => { setPref("master", m); redraw(); } }, SC(m).title)));
-  const imp = !t ? null : { equipment_unit: "Equipment Model links a truck to its WMT and BCM per trip (Truck factors).", truck_factor: "One row per truck model and material. The model must match the Equipment model." }[t];
+  const imp = !t ? null : { equipment_unit: "Equipment Model links a truck to its WMT and BCM per trip (Truck factors).", truck_factor: "One row per truck model, source and material. DT applies to every dump truck (HOWO 371 and HOWO EURO II).", haul_route: "One row per source, material and destination. Haul class is set from the distance: over 3 km is Long haul, 3 km or less is Short haul." }[t];
   const admin = !isAdmin() ? null : h("div", { class: "row", style: "gap:8px;margin:6px 0;flex-wrap:wrap" },
     btn("Add table", () => tableSheet(null, g, redraw)),
     !t ? null : btn("Rename table", () => tableSheet(t, g, redraw)),

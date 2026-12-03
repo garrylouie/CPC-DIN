@@ -269,6 +269,18 @@ export const SCHEMA = {
     "req": true
    },
    {
+    "n": "source",
+    "t": "sel",
+    "l": "Source",
+    "req": true,
+    "opts": [
+     "Mining area",
+     "Mine Yard",
+     "Pier Stockyard"
+    ],
+    "d": "Mining area"
+   },
+   {
     "n": "material",
     "t": "sel",
     "l": "Material",
@@ -302,10 +314,12 @@ export const SCHEMA = {
   "label": "truck_class",
   "uniq": [
    "truck_class",
+   "source",
    "material"
   ],
   "cols": [
    "truck_class",
+   "source",
    "material",
    "wmt",
    "bcm",
@@ -3696,23 +3710,72 @@ export const SCHEMA = {
   "order": null
  },
  "haul_route": {
-  "title": "Haul route",
+  "title": "Haul routes",
   "fields": [
    {
     "n": "source_kind",
+    "t": "sel",
+    "l": "Source type",
+    "req": true,
+    "opts": [
+     "Mining area",
+     "Mine Yard",
+     "Pier Stockyard"
+    ],
+    "d": "Mining area"
+   },
+   {
+    "n": "source",
     "t": "text",
-    "l": "Source kind",
+    "l": "Source",
     "req": true
    },
    {
+    "n": "material",
+    "t": "sel",
+    "l": "Material",
+    "req": true,
+    "opts": [
+     "ore",
+     "waste",
+     "topsoil"
+    ],
+    "d": "ore"
+   },
+   {
     "n": "dest_kind",
+    "t": "sel",
+    "l": "Destination type",
+    "req": true,
+    "opts": [
+     "Stock pile",
+     "Dump",
+     "Mine Yard",
+     "Pier Stockyard"
+    ],
+    "d": "Stock pile"
+   },
+   {
+    "n": "destination",
     "t": "text",
-    "l": "Dest kind"
+    "l": "Destination",
+    "req": true
    },
    {
     "n": "distance_km",
     "t": "num",
-    "l": "Distance km"
+    "l": "Distance (km)",
+    "req": true,
+    "min": 0
+   },
+   {
+    "n": "haul_class",
+    "t": "sel",
+    "l": "Haul class",
+    "opts": [
+     "Long haul",
+     "Short haul"
+    ]
    },
    {
     "n": "remarks",
@@ -3726,12 +3789,16 @@ export const SCHEMA = {
     "d": true
    }
   ],
-  "label": "source_kind",
+  "label": "source",
   "uniq": [],
   "cols": [
    "source_kind",
+   "source",
+   "material",
    "dest_kind",
+   "destination",
    "distance_km",
+   "haul_class",
    "active"
   ],
   "group": "MPD",
@@ -3974,6 +4041,61 @@ export const SCHEMA = {
    "active"
   ],
   "group": "GEO",
+  "where": null,
+  "order": null
+ },
+ "hauling_incentive": {
+  "title": "Hauling incentives",
+  "fields": [
+   {
+    "n": "haul_class",
+    "t": "sel",
+    "l": "Haul class",
+    "req": true,
+    "opts": [
+     "Long haul",
+     "Short haul"
+    ]
+   },
+   {
+    "n": "haul_route_id",
+    "t": "ref",
+    "l": "Haul route (optional)",
+    "ref": "haul_route"
+   },
+   {
+    "n": "rate_php",
+    "t": "num",
+    "l": "Rate (PHP per trip)",
+    "min": 0
+   },
+   {
+    "n": "effective_from",
+    "t": "date",
+    "l": "Effective from"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "haul_class",
+  "uniq": [],
+  "cols": [
+   "haul_class",
+   "haul_route_id",
+   "rate_php",
+   "effective_from",
+   "active"
+  ],
+  "group": "HRA",
   "where": null,
   "order": null
  },

@@ -34,7 +34,9 @@ const sum = (v, ks) => ks.reduce((s, k) => s + (isNum(v[k]) ? +v[k] : 0), 0);
 const CLASSES = ["limonite_wmt", "transition_wmt", "saprolite_wmt", "lowgrade_wmt"];
 const factor = (v) => {
   const tr = DB.get("equipment_unit", v.truck_id); if (!tr?.model) return null;
-  return DB.live("truck_factor").find((f) => f.active !== false && f.truck_class.trim().toLowerCase() === tr.model.trim().toLowerCase() && f.material === v.material) || null;
+  const src = !empty(v.block_id) ? "Mining area" : null;   // tickets carry a mining area; Mine Yard / Pier Stockyard sources are not on the ticket yet
+  const cls = (f) => { const c = f.truck_class.trim().toLowerCase(); return c === tr.model.trim().toLowerCase() || (c === "dt" && tr.equip_type === "dump_truck"); };
+  return DB.live("truck_factor").find((f) => f.active !== false && cls(f) && f.material === v.material && (!src || !f.source || f.source === src)) || null;
 };
 
 /** fill what can be worked out, so the encoder keys less */
@@ -48,6 +50,8 @@ export function derive(t, v) {
     if (f) { if (empty(o.wmt) && f.wmt != null) o.wmt = f.wmt; if (empty(o.bcm) && f.bcm != null) o.bcm = f.bcm; }
     if (o.ticket_state === "loaded" && !empty(o.time_received)) o.ticket_state = "received";
   }
+  if (t === "haul_route" && isNum(o.distance_km)) o.haul_class = +o.distance_km > 3 ? "Long haul" : "Short haul";   // Long haul > 3 km, Short haul <= 3 km
+  if (t === "hauling_incentive") { const r = DB.get("haul_route", o.haul_route_id); if (r?.haul_class) o.haul_class = r.haul_class; }
   if (t === "mpd_production" && CLASSES.some((k) => isNum(o[k])) && empty(o.ore_wmt)) o.ore_wmt = sum(o, CLASSES);
   return o;
 }
@@ -78,6 +82,13 @@ export function check(t, v, self) {
       if (v.material !== "ore" && !empty(v.dest_pile_id)) e.dest_pile_id = "Only ore goes to a stock pile";
     }
     if (v.time_loaded && v.time_received && v.time_received < v.time_loaded) e.time_received = "Received before it was loaded";
+  }
+  if (t === "haul_route" && !Object.keys(e).length) {
+    const k = (r) => [r.source_kind, r.source, r.material, r.dest_kind, r.destination].map((x) => String(x ?? "").trim().toLowerCase()).join("|");
+    if (DB.live(t).some((r) => r.id !== self?.id && k(r) === k(v))) e.destination = "This route already exists";
+  }
+  if (t === "hauling_incentive") {
+    const r = DB.get("haul_route", v.haul_route_id); if (r?.haul_class && v.haul_class && r.haul_class !== v.haul_class) e.haul_route_id = `That route is ${r.haul_class}`;
   }
   if (t === "mpd_production") {
     if (!e.period && !validPeriod(v.period)) e.period = "Use YYYY-MM, for example 2026-03";
