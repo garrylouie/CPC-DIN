@@ -71,3 +71,4 @@ tr.dragrow { cursor:grab; } tr.dragrow.over td { background:#e8eefc; } td.grip {
   body > *:not(#printroot) { display:none !important; } #printroot { position:static; overflow:visible; padding:0; } .noprint { display:none !important; }
   .rep { max-width:none; } .rep-t thead { display:table-header-group; } .rep-t tr { page-break-inside:avoid; } @page { size:A4; margin:12mm; }
 }
+.cfrow th{padding:2px 4px;background:var(--bg,#fff);font-weight:normal}.cfrow input.cf{width:100%;min-width:80px;box-sizing:border-box;font-size:12px;padding:2px 4px}

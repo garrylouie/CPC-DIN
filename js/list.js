@@ -71,14 +71,16 @@ export function listView(t, opts = {}) {
   const arrBtn = btn("Arrange rows", () => { if (rowLocked()) return toast("The row order is locked. An admin can unlock it.", true); rowMode = !rowMode; if (rowMode) { localStorage.removeItem(pk); q.value = ""; } draw(); });
   const lockBtn = btn("Lock rows", async () => { const lk = rowLocked(); if (lk && Auth.role() !== "admin") return toast("Only an admin can unlock the row order", true); rowMode = false; await saveRows(rowOrder().length ? rowOrder() : DB.live(t).sort(byOrder).map((r) => r.id), !lk); toast(lk ? "Row order unlocked" : "Row order locked"); draw(); });
   const body = h("div", { class: "tbl" }), delSel = btn("Delete selected", () => removeMany(t, DB.live(t).filter((r) => sel.has(r.id)), () => { sel.clear(); draw(); }), "danger");
+  const cfs = {};   // column header filters
   const draw = () => {
     fields = colsNow();
     const term = q.value.trim().toLowerCase();
-    const rows = (opts.rows ? opts.rows() : DB.live(t)).filter((r) => !term || fields.some((f) => show(t, f, r).toLowerCase().includes(term)));
+    const cfOn = (f) => cfs[f.n] ? true : false, cfHit = (f, r) => (f.t === "ts" || f.t === "date" ? String(r[f.n] || "").slice(0, 10) === cfs[f.n] : show(t, f, r).toLowerCase().includes(String(cfs[f.n]).toLowerCase()));
+    const rows = (opts.rows ? opts.rows() : DB.live(t)).filter((r) => (!term || fields.some((f) => show(t, f, r).toLowerCase().includes(term))) && fields.every((f) => !cfOn(f) || cfHit(f, r)));
     const c = getSort(), cf = c && fields.find((f) => f.n === c.n);
     const custom = manualOk && !cf && (rowMode || rowOrder().length);
     const sorted = custom ? rows.sort(byOrder) : cf ? rows.sort((a, b) => { const x = val(cf, a), y = val(cf, b); return (x < y ? -1 : x > y ? 1 : 0) * c.dir; }) : opts.sort ? rows.sort(opts.sort) : rows.sort((a, b) => labelOf(t, a).localeCompare(labelOf(t, b), undefined, { numeric: true }));
-    const shown = sorted.slice(0, 300), canDel = opts.canDelete !== false;
+    const shown = sorted.slice(0, 2000), canDel = opts.canDelete !== false;
     for (const id of [...sel]) if (!DB.live(t).some((r) => r.id === id)) sel.delete(id);
     delSel.style.display = sel.size && canDel ? "" : "none"; delSel.textContent = `Delete selected (${sel.size})`;
     const all = h("input", { type: "checkbox", title: "Select all shown", checked: shown.length > 0 && shown.every((r) => sel.has(r.id)), onclick: (e) => { e.stopPropagation(); shown.forEach((r) => (e.target.checked ? sel.add(r.id) : sel.delete(r.id))); draw(); } });
@@ -87,7 +89,8 @@ export function listView(t, opts = {}) {
     lockBtn.textContent = lk ? "🔒 Unlock rows" : "Lock rows"; lockBtn.classList.toggle("on", lk);
     const drag = rowMode && !term;
     const sx = body.scrollLeft, sy = body.scrollTop;   // a redraw (sync, edit) must not throw the reader back to the top-left
-    body.replaceChildren(sorted.length ? h("table", {}, h("thead", {}, h("tr", {}, drag ? h("th", {}, "") : null, canDel ? h("th", {}, all) : null, fields.map(th), h("th", {}, ""))),
+    body.replaceChildren(sorted.length || (opts.colFilter && Object.values(cfs).some(Boolean)) ? h("table", {}, h("thead", {}, h("tr", {}, drag ? h("th", {}, "") : null, canDel ? h("th", {}, all) : null, fields.map(th), h("th", {}, "")), opts.colFilter ? h("tr", { class: "cfrow" }, drag ? h("th", {}, "") : null, canDel ? h("th", {}, "") : null, fields.map((f) => h("th", {}, h("input", { class: "cf", type: f.t === "ts" || f.t === "date" ? "date" : "text", placeholder: "Filter", value: cfs[f.n] || "", "data-f": f.n, title: "Filter this column",
+        oninput: (e) => { cfs[f.n] = e.target.value; const pos = e.target.selectionStart; draw(); const el = body.querySelector(`input.cf[data-f="${f.n}"]`); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch {} } } }))), h("th", {}, Object.values(cfs).some(Boolean) ? h("button", { class: "ed", type: "button", onclick: () => { for (const k in cfs) delete cfs[k]; draw(); } }, "Clear") : "")) : null),
       h("tbody", {}, shown.map((r) => h("tr", { class: (r.active === false || r.ticket_state === "void" ? "dim" : "") + (drag ? " dragrow" : ""), draggable: drag ? "true" : null, onclick: () => formSheet(t, r, { ...(opts.form || {}), onSaved: draw }),
         ondragstart: drag ? (e) => { dragId = r.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", r.id); } : null,
         ondragover: drag ? (e) => { e.preventDefault(); e.currentTarget.classList.add("over"); } : null, ondragleave: drag ? (e) => e.currentTarget.classList.remove("over") : null,
@@ -96,7 +99,7 @@ export function listView(t, opts = {}) {
         canDel ? h("td", { onclick: (e) => e.stopPropagation() }, h("input", { type: "checkbox", checked: sel.has(r.id), onclick: (e) => { e.stopPropagation(); e.target.checked ? sel.add(r.id) : sel.delete(r.id); draw(); } })) : null,
         fields.map((f) => h("td", { class: f.t === "num" || f.t === "int" ? "r" : "" }, show(t, f, r))),
         h("td", { class: "acts" }, h("button", { class: "ed", type: "button", title: "Edit", onclick: (e) => { e.stopPropagation(); formSheet(t, r, { ...(opts.form || {}), onSaved: draw }); } }, "Edit"), !canDel ? "" : h("button", { class: "x", type: "button", title: "Delete", onclick: (e) => { e.stopPropagation(); remove(t, r, draw); } }, "×")))))) : h("div", { class: "empty" }, term ? "No match." : `No ${S.title.toLowerCase()} yet.`),
-      sorted.length > 300 ? h("p", { class: "muted" }, `Showing 300 of ${sorted.length}. Use search.`) : "");
+      sorted.length > 2000 ? h("p", { class: "muted" }, `Showing 2000 of ${sorted.length}. Use search.`) : "");
     opts.onDraw?.(sorted); fit(); body.scrollLeft = sx; body.scrollTop = sy;
   };
   const fit = () => { if (!body.isConnected) return; const top = body.getBoundingClientRect().top; body.style.maxHeight = Math.max(220, window.innerHeight - Math.max(top, 0) - 14) + "px"; };   // the table scrolls inside; the tabs, buttons and header row stay put
