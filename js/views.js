@@ -15,6 +15,7 @@ import { summary, canSeeRates, lateList, shiftTypeOn, ticketIncentives } from ".
 import { n2 } from "./util.js";
 import { ongoing, completed } from "./laytime.js";
 import { craftsView } from "./crafts.js";
+import { productionCharts } from "./prodcharts.js";
 import { dailyLaytime, completedList, completeDialog } from "./laytimeui.js";
 
 const pref = (k, d) => localStorage.getItem("cpcdin_" + k) || d, setPref = (k, v) => localStorage.setItem("cpcdin_" + k, v);
@@ -76,6 +77,7 @@ export function production(root) {
   root.append(tabs, body); draw();
 }
 function monthlyProduction(root) {
+  productionCharts(root);
   root.append(card("Monthly production", h("p", { class: "muted" }, "One row per month and operator (CPC, MMO), with mining area or tenement when known; leave both blank for a site total. Limonite and saprolite add up from the pit routes, and ore total from the classes, unless you type them."),
     listView("mpd_production", { sort: (a, b) => b.period.localeCompare(a.period), canDelete: true,
       imp: { rows: Array.from({ length: 12 }, (_, i) => ({ period: `2026-${String(i + 1).padStart(2, "0")}` })), note: "Month must be YYYY-MM. Give a mining area or a tenement, or leave both blank for a site total." } })));
