@@ -8,13 +8,13 @@ import { derive, check, labelOf } from "./rules.js";
 import { refRows } from "./forms.js";
 
 let lib;
-const xl = () => (lib ||= new Promise((res, rej) => {
+export const xl = () => (lib ||= new Promise((res, rej) => {
   if (window.ExcelJS) return res(window.ExcelJS);
   const s = h("script", { src: "lib/exceljs.min.js" }); s.onload = () => res(window.ExcelJS); s.onerror = () => rej(new Error("Could not load the Excel library")); document.head.append(s);
 }));
 const norm = (s) => String(s ?? "").toLowerCase().replace(/\*/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 const colName = (i) => { let s = ""; for (i++; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s; return s; };
-const download = (name, buf) => { const a = h("a", { href: URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })), download: name }); document.body.append(a); a.click(); a.remove(); };
+export const download = (name, buf) => { const a = h("a", { href: URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })), download: name }); document.body.append(a); a.click(); a.remove(); };
 const PRE = { mpd_production: ["period"] };          // prefilled by the template: a row with only these filled is an untouched row
 const typeText = { text: "Text", num: "Number", int: "Whole number", date: "Date (YYYY-MM-DD)", ts: "Date and time", bool: "Yes / No", sel: "Choose one", ref: "Must match the register" };
 

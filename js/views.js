@@ -15,6 +15,7 @@ import { summary, canSeeRates, lateList } from "./incentive.js";
 import { n2 } from "./util.js";
 import { ongoing, completed } from "./laytime.js";
 import { craftsView } from "./crafts.js";
+import { ticketSummary } from "./ticketsum.js";
 import { dailyLaytime, completedList, completeDialog } from "./laytimeui.js";
 
 const pref = (k, d) => localStorage.getItem("cpcdin_" + k) || d, setPref = (k, v) => localStorage.setItem("cpcdin_" + k, v);
@@ -29,6 +30,13 @@ export function home(root, go) {
 }
 
 export function tickets(root) {
+  const mods = [["entry", "Daily entry"], ["sum", "Summary"]], tabs = h("div", { class: "tabs" }), body = h("div", {});
+  const draw = () => { const m = pref("tk_mod", "entry"), pane = h("div", {});
+    tabs.replaceChildren(...mods.map(([k, l]) => h("button", { class: k === m ? "on" : "", onclick: () => { setPref("tk_mod", k); draw(); } }, l)));
+    body.replaceChildren(pane); (m === "sum" ? ticketSummary : ticketEntry)(pane); };
+  root.append(tabs, body); draw();
+}
+function ticketEntry(root) {
   const date = h("input", { type: "date", value: pref("date", today()), onchange: () => { setPref("date", date.value); redraw(); } });
   const shift = h("select", { onchange: () => { setPref("shift", shift.value); redraw(); } }, ["day", "night", "long"].map((s) => h("option", { value: s, selected: s === pref("shift", "day") }, cap(s) + " shift")));
   const sum = h("div", { class: "sumline" }), box = h("div", {});

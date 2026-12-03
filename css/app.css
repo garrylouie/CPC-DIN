@@ -89,3 +89,4 @@ tr.dragrow { cursor:grab; } tr.dragrow.over td { background:#e8eefc; } td.grip {
 .rep.wide{max-width:1450px}
 @page wide { size:A4 landscape; margin:10mm; }
 @media print{.rep.wide{font-size:10px;page:wide}}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}.chips .chip{cursor:pointer;border:1px solid #d5dbe3;background:#fff}.chips .chip.on{background:#1f4fbf;color:#fff;border-color:#1f4fbf}.chips .chip input{margin:0 4px 0 0}
