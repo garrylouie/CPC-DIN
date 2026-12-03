@@ -53,7 +53,16 @@ export function production(root) {
       imp: { rows: Array.from({ length: 12 }, (_, i) => ({ period: `2026-${String(i + 1).padStart(2, "0")}` })), note: "Month must be YYYY-MM. Give a mining area or a tenement, or leave both blank for a site total." } })));
 }
 
-const DEPTS = [["Master data", "Core"], ["Shared", "Shared"], ["SMD", "SMD"], ["MPD", "MPD"], ["EMD", "EMD"], ["SCM", "SCM"], ["HRA", "HRA"], ["ENV and MPE", "ENV / MPE"]];
+const BASE_DEPTS = [["Master data", "Core"], ["Shared", "Shared"], ["SMD", "SMD"], ["MPD", "MPD"], ["EMD", "EMD"], ["SCM", "SCM"], ["HRA", "HRA"], ["ENV and MPE", "ENV / MPE"]];
+const gkey = (code) => (code === "ENV" || code === "MPE" ? "ENV and MPE" : code);
+/** the departments to choose from, read from the Department table (ENV and MPE share one group); Core and Shared are not departments */
+const deptChoices = () => { const out = [], seen = new Set();
+  for (const r of DB.live("department").filter((x) => x.active !== false).sort((a, b) => (a.sort_order ?? 99) - (b.sort_order ?? 99))) {
+    const k = gkey(r.code); if (!k || seen.has(k)) continue; seen.add(k); out.push([k, k === "ENV and MPE" ? "ENV / MPE · Environment, Mine Engineering and Planning" : `${r.code} · ${r.name}`]); }
+  return out.length ? out : BASE_DEPTS.slice(2); };
+/** tabs: the fixed ones, plus any department that now holds a table (e.g. a table an admin added under Finance) */
+const DEPTS_NOW = () => { const t = [...BASE_DEPTS], have = new Set(t.map((x) => x[0]));
+  for (const [k, l] of deptChoices()) if (!have.has(k) && inGroup(k).length) t.push([k, l.split(" · ")[0]]); return t; };
 const OFF = new Set(["shift_lineup", "shift_log", "shift_lock"]);   // set aside for now
 // A deleted table is only taken out of Master data (a marker row in field_def); the server table itself stays, so it can be restored.
 const removedDef = (t) => DB.live("field_def").find((d) => d.tbl === t && d.key === "__removed");
@@ -64,8 +73,9 @@ const isAdmin = () => Auth.role() === "admin";
 /** admin: add a table (claims a free slot) or rename / move an existing one */
 function tableSheet(t, g, redraw) {
   const cur = t ? SC(t) : null, name = h("input", { type: "text", value: cur?.title || "", placeholder: "Table name" });
-  const dept = h("select", {}, DEPTS.map(([k, l]) => h("option", { value: k, selected: k === (cur?.group || g) }, l)));
-  const body = h("div", { class: "form" }, h("label", { class: "fld" }, h("span", {}, "Table name"), name), h("label", { class: "fld" }, h("span", {}, "Department"), dept),
+  const opts = [...deptChoices(), ["Master data", "Core (not a department)"], ["Shared", "Shared (not a department)"]];
+  const want = cur?.group || g, dept = h("select", {}, opts.map(([k, l]) => h("option", { value: k, selected: k === want }, l)));
+  const body = h("div", { class: "form" }, h("label", { class: "fld" }, h("span", {}, "Table name"), name), h("label", { class: "fld" }, h("span", {}, "Department (from the Department table)"), dept),
     t ? null : h("p", { class: "muted" }, "A new table starts with a Name and Active field. Use Fields to add more."));
   return sheet(t ? "Rename table" : "Add table", body, [{ label: "Cancel", onclick: (c) => c() }, { label: "Save", cls: "primary", onclick: async (close) => {
     const title = name.value.trim(); if (!title) return toast("Enter a table name", true);
@@ -82,7 +92,7 @@ export function master(root) {
   let g = pref("mgroup", "Master data"); if (!inGroup(g).length) g = "Master data";
   const names = inGroup(g); let t = pref("master", names[0]); if (!names.includes(t)) t = names[0];
   const redraw = () => { root.replaceChildren(); master(root); };
-  const gtabs = h("div", { class: "tabs" }, DEPTS.map(([k, l]) => h("button", { class: k === g ? "on" : "", onclick: () => { setPref("mgroup", k); setPref("master", inGroup(k)[0]); redraw(); } }, l)));
+  const gtabs = h("div", { class: "tabs" }, DEPTS_NOW().map(([k, l]) => h("button", { class: k === g ? "on" : "", onclick: () => { setPref("mgroup", k); setPref("master", inGroup(k)[0]); redraw(); } }, l)));
   const ttabs = h("div", { class: "tabs sub" }, names.map((m) => h("button", { class: m === t ? "on" : "", onclick: () => { setPref("master", m); redraw(); } }, SC(m).title)));
   const imp = !t ? null : { equipment_unit: "Equipment Model links a truck to its WMT and BCM per trip (Truck factors).", truck_factor: "One row per truck model and material. The model must match the Equipment model." }[t];
   const admin = !isAdmin() ? null : h("div", { class: "row", style: "gap:8px;margin:6px 0;flex-wrap:wrap" },
