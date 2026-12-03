@@ -6,7 +6,9 @@ import * as V from "./views.js";
 import { h, card, btn, toast, confirmBox } from "./ui.js";
 import { VERSION } from "./config.js";
 
-const ROUTES = { home: ["Home", V.home], production: ["Material Movement", V.production], smd: ["Shipment", V.smd], master: ["Master data", V.master], more: ["More", V.more] };
+const ROUTES = { home: ["Home", V.home], production: ["Material Movement", V.production], smd: ["Shipment", V.smd], equipment: ["Equipment", V.equipment], quality: ["Quality", V.quality],
+  compliance: ["Compliance", V.compliance], manpower: ["Manpower", V.manpower], more: ["More", V.more], master: ["Master data", V.master] };
+const NAV = ["home", "production", "smd", "equipment", "quality", "compliance", "manpower", "more"], UNDER = { master: "more" };   // Master data opens from More
 const app = document.body;
 const screen = (...k) => { app.replaceChildren(...k); };
 
@@ -34,8 +36,8 @@ async function signOut() {
 const route = () => { const r = (location.hash || "").slice(1); if (r === "tickets") { localStorage.setItem("cpcdin_mm_mod", "entry"); return "production"; } return ROUTES[r] ? r : "home"; };
 function shell() {
   const main = h("main", { id: "main" }), dot = h("button", { class: "sync", onclick: () => go("more") }), head = h("header", {}, h("b", {}, "CPC-DIN"), h("span", { class: "sub" }, "Mine Production"), dot);
-  const nav = h("nav", {}, Object.entries(ROUTES).map(([k, [l]]) => h("button", { "data-r": k, onclick: () => go(k) }, l)));
-  const draw = () => { main.replaceChildren(); const r = route(); ROUTES[r][1](main, go, signOut); nav.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.r === r)); main.scrollTop = 0; };
+  const nav = h("nav", {}, NAV.map((k) => h("button", { "data-r": k, onclick: () => go(k) }, ROUTES[k][0])));
+  const draw = () => { main.replaceChildren(); const r = route(); ROUTES[r][1](main, go, signOut); nav.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.r === (UNDER[r] || r))); main.scrollTop = 0; };
   const st = () => { const s = Sync.status; dot.textContent = !navigator.onLine ? "Offline" : s.error ? "Sync problem" : s.failed ? `${s.failed} refused` : s.busy ? "Syncing…" : s.pending ? `${s.pending} waiting` : "Synced"; dot.className = "sync " + (s.error || s.failed ? "bad" : s.pending || !navigator.onLine ? "warn" : "ok"); };
   Sync.onStatus(st); addEventListener("online", st); addEventListener("offline", st); st();
   window.go = go; screen(head, main, nav, h("footer", {}, "v" + VERSION)); addEventListener("hashchange", draw); draw();

@@ -121,6 +121,20 @@ function tableSheet(t, g, redraw) {
     setPref("mgroup", dept.value); setPref("master", id); close(); toast(t ? "Table renamed" : "Table added"); redraw();
   } }]);
 }
+/** a department page: sub-tabs of daily lists, or a note while it is being set up */
+function deptPage(root, key, title, mods, note) {
+  if (!mods.length) return root.append(card(title, h("p", { class: "muted" }, note)));
+  const tabs = h("div", { class: "tabs" }), body = h("div", {});
+  const draw = () => { const m = pref(key, mods[0][0]); tabs.replaceChildren(...mods.map(([k, l]) => h("button", { class: k === m ? "on" : "", onclick: () => { setPref(key, k); draw(); } }, l)));
+    const t = (mods.find((x) => x[0] === m) || mods[0])[0], pane = h("div", {}); body.replaceChildren(pane);
+    pane.append(card(SC(t).title, listView(t, { next: true }))); };
+  root.append(tabs, body); draw();
+  if (note) root.append(h("p", { class: "muted small" }, note));
+}
+export const equipment = (root) => deptPage(root, "eq_mod", "Equipment", [["bh_shift_log", "BH shift log"]], "Equipment availability, breakdowns, PM and fuel will be added here.");
+export const quality = (root) => deptPage(root, "qa_mod", "Quality", [], "Quality is being set up: grade control sampling, assay results and stockpile grades will be entered here.");
+export const compliance = (root) => deptPage(root, "cp_mod", "Compliance", [], "Compliance is being set up: permits, monitoring reports and regulatory submissions will be tracked here.");
+export const manpower = (root) => deptPage(root, "mp_mod", "Manpower", [["shift_day", "Daily shift scheme"]], "Attendance and rosters will be added here.");
 export function master(root) {
   let g = pref("mgroup", "Master data"); if (!inGroup(g).length) g = "Master data";
   const names = inGroup(g); let t = pref("master", names[0]); if (!names.includes(t)) t = names[0];
@@ -152,6 +166,7 @@ export function master(root) {
 }
 
 export function more(root, go, signOut) {
+  root.append(card("Master data", h("p", { class: "muted" }, "Lists the app picks from: equipment, people, places, materials, routes, rates and vessels."), h("div", { class: "bar" }, btn("Open master data", () => go("master"), "primary"))));
   const st = Sync.status, box = h("div", {});
   const draw = async () => {
     const o = await Sync.counts(), failed = o.filter((x) => x.failed);
