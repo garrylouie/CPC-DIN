@@ -92,6 +92,39 @@ export function dailyLaytime(root) {
   DB.subscribe((t) => { if (root.isConnected && ["nomination"].includes(t)) draw(); });   // SOF edits show on the next visit; no redraw while you work
 }
 
+/** KPIs of one completed shipment */
+const kpi = (nm) => { const c = compute(nm.id), a = ms(c.commencedLoading), b = ms(c.completedLoading), dur = b > a ? (b - a) / DAY : NaN;
+  return { nm, c, arr: ms(c.arrival), lcS: c.start, cl: a, cc: b, lcE: c.end, sail: ms(c.sailed), dur, rate: dur ? c.qty / dur : NaN }; };
+
+/** summary table of the completed shipments */
+function kpiTable(K, money) {
+  const sum = (f) => K.reduce((s, k) => s + (isNaN(f(k)) ? 0 : f(k)), 0), ok = (f) => K.filter((k) => !isNaN(f(k))).length;
+  const qty = sum((k) => k.c.qty), dur = sum((k) => k.dur), used = sum((k) => k.c.used), allw = sum((k) => k.c.allowed);
+  const head = ["Shipment", "Vessel", "Commenced loading", "Completed loading", ">Quantity (WMT)", ">Loading duration (cal. days)", ">Loading rate (WMT/cal. day)", ">Laytime allowed (d)", ">Time used (d)", ">Time saved (d)", ">Time lost (d)", ...(money ? [">Despatch (USD)", ">Demurrage (USD)"] : [])];
+  const body = K.map((k) => [k.nm.shipment_no, vesselOf(k.nm), dshort(k.cl), dshort(k.cc), n0(k.c.qty), isNaN(k.dur) ? "—" : n2(k.dur), isNaN(k.rate) ? "—" : n0(k.rate), n4(k.c.allowed), n4(k.c.used), k.c.saved ? n4(k.c.saved) : "—", k.c.lost ? n4(k.c.lost) : "—", ...(money ? [k.c.despatch ? n2(k.c.despatch) : "—", k.c.demurrage ? n2(k.c.demurrage) : "—"] : [])]);
+  const foot = ["Total / average", `${K.length} shipments`, "", "", n0(qty), `${n2(dur)} (avg ${n2(dur / (ok((k) => k.dur) || 1))})`, dur ? n0(qty / dur) : "—", n4(allw), n4(used), n4(sum((k) => k.c.saved)), n4(sum((k) => k.c.lost)), ...(money ? [n2(sum((k) => k.c.despatch)), n2(sum((k) => k.c.demurrage))] : [])];
+  return tbl(head, body, foot, "small kpi");
+}
+
+/** Gantt: arrival to sailing per shipment, coloured by stage */
+function gantt(K) {
+  const st = (k) => [k.arr, k.lcS, k.cl, k.cc, k.lcE, k.sail].filter((x) => !isNaN(x)), lo = Math.min(...K.flatMap(st)), hi = Math.max(...K.flatMap(st));
+  const t0 = new Date(lo); t0.setHours(0, 0, 0, 0); const d0 = t0.getTime(), span = Math.ceil((hi - d0) / DAY + 8) * DAY, X = (t) => ((t - d0) / span) * 100;
+  const seg = (a, b, cls, tip) => (isNaN(a) || isNaN(b) || b <= a ? "" : h("div", { class: "gseg " + cls, style: `left:${X(a)}%;width:${X(b) - X(a)}%`, title: tip }));
+  const ticks = []; for (let t = d0; t <= d0 + span; t += DAY) { const d = new Date(t); const dm = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); if (d.getDate() === 1 || (d.getDate() % 7 === 1 && d.getDate() > 3 && dm - d.getDate() > 3)) ticks.push(h("div", { class: "gtick" + (d.getDate() === 1 ? " m" : ""), style: `left:${X(t)}%` }, d.getDate() === 1 ? `${MON[d.getMonth()]}` : String(d.getDate()))); }
+  const rows = [...K].sort((a, b) => (a.arr || a.cl) - (b.arr || b.cl)).map((k) => h("div", { class: "grow" }, h("div", { class: "glab" }, `${k.nm.shipment_no} · ${vesselOf(k.nm)}`),
+    h("div", { class: "gtrack" }, seg(k.arr, k.cl, "wait", `Arrival ${dt(k.arr)} → commenced loading ${dt(k.cl)}`), seg(k.cl, k.cc, "load", `Loading ${dt(k.cl)} → ${dt(k.cc)} · ${n2(k.dur)} days`),
+      seg(k.cc, isNaN(k.sail) ? k.lcE : k.sail, "post", `Completed loading ${dt(k.cc)} → ${isNaN(k.sail) ? "laytime completed" : "sailed"} ${dt(isNaN(k.sail) ? k.lcE : k.sail)}`),
+      h("span", { class: "gtxt", style: `left:${X(Math.max(...st(k)))}%` }, `${dshort(k.cl).slice(0, 6)} – ${dshort(k.cc).slice(0, 6)}`))));
+  return h("div", { class: "gantt" }, h("div", { class: "grow ghead" }, h("div", { class: "glab" }, ""), h("div", { class: "gtrack axis" }, ticks)), rows,
+    h("div", { class: "glegend" }, h("span", {}, h("i", { class: "gseg wait" }), "Arrival to commenced loading"), h("span", {}, h("i", { class: "gseg load" }), "Loading"), h("span", {}, h("i", { class: "gseg post" }), "Completed loading to sailing")));
+}
+function summaryReport(K, money) {
+  return h("div", { class: "rep wide" }, letterhead("COMPLETED SHIPMENTS SUMMARY", `${K.length} shipments · ${dlong(Math.min(...K.map((k) => k.arr || k.cl)))} to ${dlong(Math.max(...K.map((k) => k.sail || k.lcE)))}`),
+    h("h4", {}, "Key performance"), kpiTable(K, money), h("h4", {}, "Shipment timeline (actual dates)"), gantt(K),
+    h("p", { class: "muted small" }, "Loading duration = commenced loading to completed loading (calendar days). Loading rate = quantity ÷ loading duration. Time used and saved per the laytime computation (SOF periods × factor)."), signs());
+}
+
 /** Completed shipments: one table per vessel, each with its final laytime report */
 export function completedList(root) {
   const box = h("div", {}), money = canSeeRates();
@@ -100,7 +133,10 @@ export function completedList(root) {
     if (!list.length) return box.replaceChildren(h("p", { class: "muted" }, "No completed shipments yet. The Operations Manager completes a shipment from Daily entry or Daily laytime once all its SOF events are encoded."));
     const rows = list.map((nm) => ({ nm, c: compute(nm.id), g: cargo(nm.id) }));
     const tot = rows.reduce((s, x) => ({ saved: s.saved + x.c.saved, lost: s.lost + x.c.lost, d: s.d + x.c.despatch, m: s.m + x.c.demurrage }), { saved: 0, lost: 0, d: 0, m: 0 });
-    box.replaceChildren(h("p", { class: "sumline" }, h("b", {}, `${list.length} completed`), ` · time saved ${n4(tot.saved)} d · time lost ${n4(tot.lost)} d`, money ? ` · despatch USD ${n2(tot.d)} · demurrage USD ${n2(tot.m)}` : ""),
+    const K = list.map(kpi).sort((a, b) => (a.cl || a.arr) - (b.cl || b.arr));
+    box.replaceChildren(h("div", { class: "bar" }, h("b", {}, "Summary of completed shipments"), btn("Print summary", () => printView(summaryReport(K, money)), "primary")), h("div", { class: "tbl" }, kpiTable(K, money)),
+      h("h4", {}, "Shipment timeline (actual dates)"), gantt(K), h("h4", {}, "Per shipment"),
+      h("p", { class: "sumline" }, h("b", {}, `${list.length} completed`), ` · time saved ${n4(tot.saved)} d · time lost ${n4(tot.lost)} d`, money ? ` · despatch USD ${n2(tot.d)} · demurrage USD ${n2(tot.m)}` : ""),
       h("div", { class: "vgrid" }, rows.map(({ nm, c, g }) => vcard(nm, [["Laytime commenced", dt(c.start)], ["Laytime completed", dt(c.end)], ["Vessel sailed", dt(c.sailed)],
         ["Quantity (B/L)", c.qty ? `${n0(c.qty)} WMT` : ""], ["Laytime allowed", isNaN(c.allowed) ? "No quantity or C/P rate on the nomination" : `${dhm(c.allowed)} (${n4(c.allowed)} d)`], ["Laytime used", `${dhm(c.used)} (${n4(c.used)} d)`],
         isNaN(c.remaining) ? null : [c.remaining >= 0 ? "Time saved" : "Time lost", `${dhm(Math.abs(c.remaining))} (${n4(Math.abs(c.remaining))} d)`, c.remaining < 0 ? "badtxt" : ""],

@@ -36,7 +36,7 @@ export function frame(id) {
   const qty = +nm?.bl_qty_wmt || +nm?.stowage_plan_wmt || 0, rate = +nm?.cp_load_rate_wmt_day || 0;
   const firstLoad = ev.find((e) => /^loading$/i.test(catName(e.category_id)) && +e.factor > 0);
   return { nm, ev, start, end, allowed: rate ? qty / rate : NaN, qty, rate, arrival: ev[0]?.event_time, nor: ev.find((e) => /NOR|notice of readiness/i.test(`${e.milestone || ""} ${e.description || ""}`))?.event_time,
-    sailed: mile("Vessel Sailed"), commencedLoading: mile("Commenced Loading") || firstLoad?.event_time };
+    sailed: mile("Vessel Sailed"), commencedLoading: mile("Commenced Loading") || firstLoad?.event_time, completedLoading: mile("Completed Loading") || mile("Laytime Completed") };
 }
 
 /** Laytime up to `asOf` (ms). window [from,to] (optional) gives the figures of one report day. */
