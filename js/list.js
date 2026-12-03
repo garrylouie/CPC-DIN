@@ -86,6 +86,7 @@ export function listView(t, opts = {}) {
     arrBtn.style.display = lockBtn.style.display = manualOk ? "" : "none"; arrBtn.classList.toggle("on", rowMode); arrBtn.textContent = rowMode ? "Done arranging rows" : "Arrange rows";
     lockBtn.textContent = lk ? "🔒 Unlock rows" : "Lock rows"; lockBtn.classList.toggle("on", lk);
     const drag = rowMode && !term;
+    const sx = body.scrollLeft, sy = body.scrollTop;   // a redraw (sync, edit) must not throw the reader back to the top-left
     body.replaceChildren(sorted.length ? h("table", {}, h("thead", {}, h("tr", {}, drag ? h("th", {}, "") : null, canDel ? h("th", {}, all) : null, fields.map(th), h("th", {}, ""))),
       h("tbody", {}, shown.map((r) => h("tr", { class: (r.active === false || r.ticket_state === "void" ? "dim" : "") + (drag ? " dragrow" : ""), draggable: drag ? "true" : null, onclick: () => formSheet(t, r, { ...(opts.form || {}), onSaved: draw }),
         ondragstart: drag ? (e) => { dragId = r.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", r.id); } : null,
@@ -96,7 +97,7 @@ export function listView(t, opts = {}) {
         fields.map((f) => h("td", { class: f.t === "num" || f.t === "int" ? "r" : "" }, show(t, f, r))),
         h("td", { class: "acts" }, h("button", { class: "ed", type: "button", title: "Edit", onclick: (e) => { e.stopPropagation(); formSheet(t, r, { ...(opts.form || {}), onSaved: draw }); } }, "Edit"), !canDel ? "" : h("button", { class: "x", type: "button", title: "Delete", onclick: (e) => { e.stopPropagation(); remove(t, r, draw); } }, "×")))))) : h("div", { class: "empty" }, term ? "No match." : `No ${S.title.toLowerCase()} yet.`),
       sorted.length > 300 ? h("p", { class: "muted" }, `Showing 300 of ${sorted.length}. Use search.`) : "");
-    opts.onDraw?.(sorted); fit();
+    opts.onDraw?.(sorted); fit(); body.scrollLeft = sx; body.scrollTop = sy;
   };
   const fit = () => { if (!body.isConnected) return; const top = body.getBoundingClientRect().top; body.style.maxHeight = Math.max(220, window.innerHeight - Math.max(top, 0) - 14) + "px"; };   // the table scrolls inside; the tabs, buttons and header row stay put
   const onResize = () => (root.isConnected ? fit() : window.removeEventListener("resize", onResize)); window.addEventListener("resize", onResize);
