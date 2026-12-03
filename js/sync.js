@@ -36,22 +36,23 @@ async function push() {
   }
 }
 async function pullOne(t) {
-  {
-    let cur = await DB.metaGet("cur:" + t);
-    for (;;) {
-      const q = `/rest/v1/${t}?select=*&order=updated_at.asc&limit=1000` + (cur ? `&updated_at=gt.${encodeURIComponent(new Date(Date.parse(cur) - OVERLAP).toISOString())}` : "");
-      const r = await api(q);
-      if (r.status === 401) throw new Error("Session expired. Sign in again.");
-      if (!r.ok) throw new Error("Could not read " + t);
-      const rows = await r.json(); if (!rows.length) break;
-      await DB.applyServer(t, rows);
-      const last = rows[rows.length - 1].updated_at;
-      if (rows.length < 1000 || last === cur) { cur = last; break; }
-      cur = last;
-    }
-    if (cur) await DB.metaSet("cur:" + t, cur);
+  // keyset paging on (updated_at, id): an import writes hundreds of rows with the same updated_at, so paging on the time alone skipped rows
+  const cur = await DB.metaGet("cur:" + t), enc = encodeURIComponent;
+  let last = null, lastId = null;
+  for (;;) {
+    const f = last ? `&or=${enc(`(updated_at.gt."${last}",and(updated_at.eq."${last}",id.gt.${lastId}))`)}` : cur ? `&updated_at=gte.${enc(new Date(Date.parse(cur) - OVERLAP).toISOString())}` : "";
+    const r = await api(`/rest/v1/${t}?select=*&order=updated_at.asc,id.asc&limit=1000${f}`);
+    if (r.status === 401) throw new Error("Session expired. Sign in again.");
+    if (!r.ok) throw new Error("Could not read " + t);
+    const rows = await r.json(); if (!rows.length) break;
+    await DB.applyServer(t, rows);
+    last = rows[rows.length - 1].updated_at; lastId = rows[rows.length - 1].id;
+    if (rows.length < 1000) break;
   }
+  if (last) await DB.metaSet("cur:" + t, last);
 }
+/** read every table again from the start (keeps entries not yet sent) */
+export async function reloadAll() { for (const t of DB.TABLES) await DB.metaSet("cur:" + t, null); return run(); }
 async function pull() { for (let i = 0; i < DB.TABLES.length; i += 8) await Promise.all(DB.TABLES.slice(i, i + 8).map(pullOne)); }   // 57 tables: eight at a time
 export async function counts() { const o = await DB.outboxAll(); status.pending = o.filter((x) => !x.failed).length; status.failed = o.filter((x) => x.failed).length; emit(); return o; }
 let timer = null;
@@ -68,7 +69,8 @@ export async function run(read = true) {
   if (again) { const r = againRead; again = false; againRead = false; return run(r); }
 }
 export async function retryFailed() { const o = await DB.outboxAll(); for (const x of o.filter((y) => y.failed)) await DB.outboxRetry(x); await run(); }
-export function start() {
+export async function start() {
+  if ((await DB.metaGet("pullv")) !== 2) { for (const t of DB.TABLES) await DB.metaSet("cur:" + t, null); await DB.metaSet("pullv", 2); }   // once: fetch everything again (earlier paging could skip rows)
   DB.subscribe(() => { counts(); kick(); });
   addEventListener("online", () => run()); run();   // no timed pull: tables do not refresh under you; use Sync now (More) for others' entries
 }
