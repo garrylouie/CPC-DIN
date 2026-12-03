@@ -1177,7 +1177,17 @@ export const SCHEMA = {
    {
     "n": "completed_at",
     "t": "ts",
-    "l": "Completed at"
+    "l": "Completed on"
+   },
+   {
+    "n": "sailed_at",
+    "t": "ts",
+    "l": "Vessel sailed"
+   },
+   {
+    "n": "day_cutoff",
+    "t": "text",
+    "l": "Daily cut-off (hh:mm)"
    },
    {
     "n": "eta",
@@ -1202,17 +1212,17 @@ export const SCHEMA = {
    {
     "n": "cp_load_rate_wmt_day",
     "t": "num",
-    "l": "Cp load rate wmt day"
+    "l": "C/P load rate (WMT/day)"
    },
    {
     "n": "dem_rate_usd_day",
     "t": "num",
-    "l": "Dem rate usd day"
+    "l": "Demurrage rate (USD/day)"
    },
    {
     "n": "despatch_pct",
     "t": "num",
-    "l": "Despatch pct"
+    "l": "Despatch (% of demurrage)"
    },
    {
     "n": "can_test_factor",
@@ -1222,12 +1232,12 @@ export const SCHEMA = {
    {
     "n": "grace_hours",
     "t": "num",
-    "l": "Grace hours"
+    "l": "Grace period (hours)"
    },
    {
     "n": "laytime_start_override",
     "t": "ts",
-    "l": "Laytime start override"
+    "l": "Laytime commenced"
    },
    {
     "n": "laytime_start_override_reason",
@@ -1237,7 +1247,7 @@ export const SCHEMA = {
    {
     "n": "laytime_end_override",
     "t": "ts",
-    "l": "Laytime end override"
+    "l": "Laytime completed"
    },
    {
     "n": "approved_by",

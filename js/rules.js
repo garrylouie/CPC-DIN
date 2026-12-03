@@ -66,6 +66,7 @@ export function derive(t, v) {
   if (t === "hauling_incentive") { const r = DB.get("haul_route", o.haul_route_id); if (r?.haul_class) o.haul_class = r.haul_class; }
   if (t === "nomination") {
     const was = DB.get("nomination", o.id)?.state === "completed";
+    o.day_cutoff ||= +String(o.eta || o.nomination_date || "").slice(0, 4) >= 2027 ? "07:00" : "08:00";   // 2026 reports cut off at 08:00, from 2027 at 07:00
     if (o.state === "completed" && !was && isOM()) { o.completed_by ||= Auth.session()?.user?.email || "OM"; o.completed_at ||= new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 16); }
     if (o.state !== "completed") { o.completed_by = null; o.completed_at = null; }
   }
@@ -116,6 +117,7 @@ export function check(t, v, self) {
   if (t === "hauling_incentive") {
     const r = DB.get("haul_route", v.haul_route_id); if (r?.haul_class && v.haul_class && r.haul_class !== v.haul_class) e.haul_route_id = `That route is ${r.haul_class}`;
   }
+  if (t === "nomination" && v.state === "completed" && (empty(v.laytime_start_override) || empty(v.laytime_end_override))) e.laytime_end_override = "Enter laytime commenced and laytime completed (date and time as stated in the SOF) before completing the shipment";
   if (t === "nomination" && (v.state === "completed") !== (self?.state === "completed") && !isOM()) e.state = "Only the Operations Manager can mark a shipment completed or reopen it";
   if (["sof_event", "lct_trip", "draft_survey_report"].includes(t) && (nomDone(v.nomination_id) || nomDone(self?.nomination_id)) && !isOM()) e.nomination_id = "This shipment is completed: only the Operations Manager can change it";
   if (t === "sof_event") {
