@@ -14,6 +14,7 @@ import { VERSION } from "./config.js";
 import { summary, canSeeRates, lateList } from "./incentive.js";
 import { n2 } from "./util.js";
 import { ongoing, completed } from "./laytime.js";
+import { craftsView } from "./crafts.js";
 import { dailyLaytime, completedList, completeDialog } from "./laytimeui.js";
 
 const pref = (k, d) => localStorage.getItem("cpcdin_" + k) || d, setPref = (k, v) => localStorage.setItem("cpcdin_" + k, v);
@@ -69,7 +70,7 @@ const DEPTS_NOW = () => { const t = [...BASE_DEPTS], have = new Set(t.map((x) =>
   for (const [k, l] of deptChoices()) if (!have.has(k) && inGroup(k).length) t.push([k, l.split(" · ")[0]]);
   for (const n of Object.keys(SCHEMA)) { const k = SC(n).group; if (k && !have.has(k) && !t.some((x) => x[0] === k) && k !== "Spare" && inGroup(k).length) t.push([k, k]); }
   return t; };
-const OFF = new Set(["shift_lineup", "shift_log", "shift_lock", "sof_event", "lct_trip", "draft_survey_report"]);   // set aside for now; the SMD daily inputs live in the SMD module, not Master data
+const OFF = new Set(["shift_lineup", "shift_log", "shift_lock", "sof_event", "lct_trip", "draft_survey_report", "craft_deployment", "craft_sof", "craft_rob", "craft_engine_log"]);   // set aside for now; the SMD daily inputs live in the SMD module, not Master data
 // A deleted table is only taken out of Master data (a marker row in field_def); the server table itself stays, so it can be restored.
 const removedDef = (t) => DB.live("field_def").find((d) => d.tbl === t && d.key === "__removed");
 const isRemoved = (t) => !!removedDef(t);
@@ -233,11 +234,11 @@ function smdEntry(root, changed) {
 
 /** SMD module: daily entry, daily laytime of the ongoing shipments, and the completed shipments with their final reports */
 export function smd(root) {
-  const mods = [["entry", "Daily entry"], ["laytime", "Daily laytime"], ["done", "Completed"]], tabs = h("div", { class: "tabs" }), body = h("div", {});
+  const mods = [["entry", "Daily entry"], ["laytime", "Daily laytime"], ["done", "Completed"], ["crafts", "Sea crafts"]], tabs = h("div", { class: "tabs" }), body = h("div", {});
   const draw = () => {
     const m = pref("smd_mod", "entry"), pane = h("div", {});
     tabs.replaceChildren(...mods.map(([k, l]) => h("button", { class: k === m ? "on" : "", onclick: () => { setPref("smd_mod", k); draw(); } }, l)));
-    body.replaceChildren(pane); ({ entry: smdEntry, laytime: dailyLaytime, done: completedList })[m](pane, draw);
+    body.replaceChildren(pane); ({ entry: smdEntry, laytime: dailyLaytime, done: completedList, crafts: craftsView })[m](pane, draw);
   };
   root.append(tabs, body); draw();
 }

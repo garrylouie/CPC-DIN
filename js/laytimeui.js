@@ -17,12 +17,12 @@ export function printView(node) {
   const root = h("div", { id: "printroot" }, h("div", { class: "noprint pbar" }, btn("Print", () => window.print(), "primary"), btn("Close", () => root.remove())), node);
   document.body.append(root);
 }
-const kv = (rows) => h("table", { class: "rep-kv" }, h("tbody", {}, rows.filter(Boolean).map(([k, v]) => h("tr", {}, h("th", {}, k), h("td", {}, v === undefined || v === null ? "" : String(v))))));
-const tbl = (head, body, foot, cls = "") => h("table", { class: "rep-t " + cls }, h("thead", {}, h("tr", {}, head.map((x) => h("th", { class: x.startsWith(">") ? "r" : "" }, x.replace(/^>/, ""))))),
+export const kv = (rows) => h("table", { class: "rep-kv" }, h("tbody", {}, rows.filter(Boolean).map(([k, v]) => h("tr", {}, h("th", {}, k), h("td", {}, v === undefined || v === null ? "" : String(v))))));
+export const tbl = (head, body, foot, cls = "") => h("table", { class: "rep-t " + cls }, h("thead", {}, h("tr", {}, head.map((x) => h("th", { class: x.startsWith(">") ? "r" : "" }, x.replace(/^>/, ""))))),
   h("tbody", {}, body.map((r) => h("tr", {}, r.map((c, i) => h("td", { class: head[i]?.startsWith(">") ? "r" : "" }, c === undefined || c === null ? "" : String(c)))))), foot ? h("tfoot", {}, h("tr", {}, foot.map((c, i) => h("td", { class: head[i]?.startsWith(">") ? "r" : "" }, c)))) : "");
-const letterhead = (title, sub) => h("div", { class: "rep-head" }, h("div", { class: "rep-co" }, "CENTURY PEAK CORPORATION"), h("div", { class: "rep-co2" }, "Dinagat Operations · Loreto, Dinagat Islands"), h("h2", {}, title), sub ? h("div", { class: "rep-sub" }, sub) : "");
+export const letterhead = (title, sub) => h("div", { class: "rep-head" }, h("div", { class: "rep-co" }, "CENTURY PEAK CORPORATION"), h("div", { class: "rep-co2" }, "Dinagat Operations · Loreto, Dinagat Islands"), h("h2", {}, title), sub ? h("div", { class: "rep-sub" }, sub) : "");
 const SIGNS = [["Prepared by:", "SMD Superintendent"], ["Verified by:", "Operations Manager"], ["Approved by:", "Resident Mine Manager"]];
-const signs = () => h("div", { class: "rep-sign" }, SIGNS.map(([k, v]) => h("div", {}, h("div", { class: "lbl" }, k), h("div", { class: "line" }), v)));
+export const signs = () => h("div", { class: "rep-sign" }, SIGNS.map(([k, v]) => h("div", {}, h("div", { class: "lbl" }, k), h("div", { class: "line" }), v)));
 
 /** one vessel, one report day (cut-off to cut-off) */
 export function dailyReport(id, date) {

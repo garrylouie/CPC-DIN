@@ -810,13 +810,33 @@ export const SCHEMA = {
    },
    {
     "n": "craft_type",
-    "t": "text",
-    "l": "Craft type"
+    "t": "sel",
+    "l": "Craft type",
+    "opts": [
+     "LCT",
+     "Tug and barge",
+     "Tug boat",
+     "Barge"
+    ]
+   },
+   {
+    "n": "ownership",
+    "t": "sel",
+    "l": "Ownership",
+    "opts": [
+     "In-house",
+     "Chartered"
+    ]
    },
    {
     "n": "owner",
     "t": "text",
     "l": "Owner"
+   },
+   {
+    "n": "home_port",
+    "t": "text",
+    "l": "Home port"
    },
    {
     "n": "capacity_mt",
@@ -855,10 +875,10 @@ export const SCHEMA = {
   "cols": [
    "name",
    "craft_type",
+   "ownership",
    "owner",
+   "home_port",
    "capacity_mt",
-   "idx_loading_h",
-   "idx_travel_out_h",
    "active"
   ],
   "group": "SMD",
@@ -4235,6 +4255,529 @@ export const SCHEMA = {
    "remarks"
   ],
   "group": "MPD",
+  "where": null,
+  "order": null
+ },
+ "craft_engine": {
+  "title": "Craft engines",
+  "fields": [
+   {
+    "n": "craft_id",
+    "t": "ref",
+    "l": "Craft",
+    "req": true,
+    "ref": "craft"
+   },
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Engine",
+    "req": true
+   },
+   {
+    "n": "kind",
+    "t": "sel",
+    "l": "Kind",
+    "req": true,
+    "opts": [
+     "Main engine",
+     "Auxiliary engine",
+     "Generator"
+    ],
+    "d": "Main engine"
+   },
+   {
+    "n": "make_model",
+    "t": "text",
+    "l": "Make / model"
+   },
+   {
+    "n": "rated_kw",
+    "t": "num",
+    "l": "Rated power (kW)",
+    "min": 0
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [
+   "craft_id",
+   "name"
+  ],
+  "cols": [
+   "craft_id",
+   "name",
+   "kind",
+   "make_model",
+   "rated_kw",
+   "active"
+  ],
+  "group": "SMD",
+  "where": null,
+  "order": null
+ },
+ "craft_tank": {
+  "title": "Craft tanks",
+  "fields": [
+   {
+    "n": "craft_id",
+    "t": "ref",
+    "l": "Craft",
+    "req": true,
+    "ref": "craft"
+   },
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Tank",
+    "req": true
+   },
+   {
+    "n": "product",
+    "t": "sel",
+    "l": "Product",
+    "req": true,
+    "opts": [
+     "Diesel",
+     "Engine oil",
+     "Hydraulic oil"
+    ],
+    "d": "Diesel"
+   },
+   {
+    "n": "shape",
+    "t": "sel",
+    "l": "Shape",
+    "req": true,
+    "opts": [
+     "Rectangular",
+     "Horizontal cylinder",
+     "Vertical cylinder",
+     "Calibration table"
+    ],
+    "d": "Rectangular"
+   },
+   {
+    "n": "length_m",
+    "t": "num",
+    "l": "Length (m)",
+    "min": 0
+   },
+   {
+    "n": "width_m",
+    "t": "num",
+    "l": "Width (m)",
+    "min": 0
+   },
+   {
+    "n": "height_m",
+    "t": "num",
+    "l": "Height (m)",
+    "min": 0
+   },
+   {
+    "n": "diameter_m",
+    "t": "num",
+    "l": "Diameter (m)",
+    "min": 0
+   },
+   {
+    "n": "capacity_l",
+    "t": "num",
+    "l": "Capacity (L)",
+    "min": 0
+   },
+   {
+    "n": "basis",
+    "t": "sel",
+    "l": "Reading basis",
+    "opts": [
+     "Sounding",
+     "Ullage"
+    ],
+    "d": "Sounding"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [
+   "craft_id",
+   "name"
+  ],
+  "cols": [
+   "craft_id",
+   "name",
+   "product",
+   "shape",
+   "capacity_l",
+   "basis",
+   "active"
+  ],
+  "group": "SMD",
+  "where": null,
+  "order": null
+ },
+ "craft_tank_cal": {
+  "title": "Tank calibration",
+  "fields": [
+   {
+    "n": "tank_id",
+    "t": "ref",
+    "l": "Tank",
+    "req": true,
+    "ref": "craft_tank"
+   },
+   {
+    "n": "level_cm",
+    "t": "num",
+    "l": "Level (cm)",
+    "req": true,
+    "min": 0
+   },
+   {
+    "n": "volume_l",
+    "t": "num",
+    "l": "Volume (L)",
+    "req": true,
+    "min": 0
+   }
+  ],
+  "label": "level_cm",
+  "uniq": [
+   "tank_id",
+   "level_cm"
+  ],
+  "cols": [
+   "tank_id",
+   "level_cm",
+   "volume_l"
+  ],
+  "group": "SMD",
+  "where": null,
+  "order": null
+ },
+ "craft_deployment": {
+  "title": "Craft deployments",
+  "fields": [
+   {
+    "n": "craft_id",
+    "t": "ref",
+    "l": "Craft",
+    "req": true,
+    "ref": "craft"
+   },
+   {
+    "n": "ref_no",
+    "t": "text",
+    "l": "Deployment no."
+   },
+   {
+    "n": "port_of_origin",
+    "t": "text",
+    "l": "Port of origin"
+   },
+   {
+    "n": "destination",
+    "t": "text",
+    "l": "Destination after release"
+   },
+   {
+    "n": "charter_from",
+    "t": "date",
+    "l": "Charter from"
+   },
+   {
+    "n": "charter_to",
+    "t": "date",
+    "l": "Charter to"
+   },
+   {
+    "n": "state",
+    "t": "sel",
+    "l": "Status",
+    "opts": [
+     "Mobilizing",
+     "Working",
+     "Demobilizing",
+     "Completed"
+    ],
+    "d": "Mobilizing"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "ref_no",
+  "uniq": [],
+  "cols": [
+   "craft_id",
+   "ref_no",
+   "port_of_origin",
+   "charter_from",
+   "charter_to",
+   "state"
+  ],
+  "group": "SMD",
+  "where": null,
+  "order": null
+ },
+ "craft_sof": {
+  "title": "Craft SOF",
+  "fields": [
+   {
+    "n": "deployment_id",
+    "t": "ref",
+    "l": "Deployment",
+    "req": true,
+    "ref": "craft_deployment"
+   },
+   {
+    "n": "event_time",
+    "t": "ts",
+    "l": "Event time",
+    "req": true
+   },
+   {
+    "n": "event_end",
+    "t": "ts",
+    "l": "Until"
+   },
+   {
+    "n": "description",
+    "t": "text",
+    "l": "Description"
+   },
+   {
+    "n": "category",
+    "t": "sel",
+    "l": "Activity",
+    "opts": [
+     "Mobilization",
+     "Demobilization",
+     "Loading at causeway",
+     "Towing / sailing loaded",
+     "Alongside MV / unloading",
+     "Sailing empty",
+     "Standby (weather)",
+     "Standby (no cargo)",
+     "Breakdown / repair",
+     "Bunkering",
+     "Idle / anchored"
+    ]
+   },
+   {
+    "n": "engines",
+    "t": "text",
+    "l": "Engines running"
+   },
+   {
+    "n": "milestone",
+    "t": "sel",
+    "l": "Milestone",
+    "opts": [
+     "Departed port of origin",
+     "Arrived at CPC",
+     "Commenced work",
+     "Released / off-hire",
+     "Departed CPC",
+     "Arrived at destination"
+    ]
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "event_time",
+  "uniq": [],
+  "cols": [
+   "event_time",
+   "event_end",
+   "description",
+   "category",
+   "engines",
+   "milestone"
+  ],
+  "group": "SMD",
+  "where": null,
+  "order": null
+ },
+ "craft_rob": {
+  "title": "Fuel and lube ROB",
+  "fields": [
+   {
+    "n": "deployment_id",
+    "t": "ref",
+    "l": "Deployment",
+    "req": true,
+    "ref": "craft_deployment"
+   },
+   {
+    "n": "as_of",
+    "t": "ts",
+    "l": "As of",
+    "req": true
+   },
+   {
+    "n": "point",
+    "t": "sel",
+    "l": "Reading",
+    "req": true,
+    "opts": [
+     "Daily",
+     "Departure \u2013 port of origin",
+     "Arrival \u2013 CPC",
+     "Departure \u2013 CPC",
+     "Arrival \u2013 destination"
+    ],
+    "d": "Daily"
+   },
+   {
+    "n": "tank_id",
+    "t": "ref",
+    "l": "Tank",
+    "req": true,
+    "ref": "craft_tank"
+   },
+   {
+    "n": "level_cm",
+    "t": "num",
+    "l": "Sounding / ullage (cm)",
+    "min": 0
+   },
+   {
+    "n": "rob_l",
+    "t": "num",
+    "l": "ROB (L)",
+    "min": 0
+   },
+   {
+    "n": "received_l",
+    "t": "num",
+    "l": "Received (L)",
+    "min": 0
+   },
+   {
+    "n": "transferred_l",
+    "t": "num",
+    "l": "Transferred out (L)",
+    "min": 0
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "as_of",
+  "uniq": [
+   "deployment_id",
+   "as_of",
+   "tank_id"
+  ],
+  "cols": [
+   "as_of",
+   "point",
+   "tank_id",
+   "level_cm",
+   "rob_l",
+   "received_l",
+   "transferred_l"
+  ],
+  "group": "SMD",
+  "where": null,
+  "order": null
+ },
+ "craft_engine_log": {
+  "title": "Engine utilization (Chief Engineer)",
+  "fields": [
+   {
+    "n": "deployment_id",
+    "t": "ref",
+    "l": "Deployment",
+    "req": true,
+    "ref": "craft_deployment"
+   },
+   {
+    "n": "log_date",
+    "t": "date",
+    "l": "Date",
+    "req": true
+   },
+   {
+    "n": "engine_id",
+    "t": "ref",
+    "l": "Engine",
+    "req": true,
+    "ref": "craft_engine"
+   },
+   {
+    "n": "hm_start",
+    "t": "num",
+    "l": "Hour meter start",
+    "min": 0
+   },
+   {
+    "n": "hm_end",
+    "t": "num",
+    "l": "Hour meter end",
+    "min": 0
+   },
+   {
+    "n": "running_h",
+    "t": "num",
+    "l": "Running hours",
+    "min": 0
+   },
+   {
+    "n": "reported_by",
+    "t": "text",
+    "l": "Reported by (Chief Engineer)"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "log_date",
+  "uniq": [
+   "deployment_id",
+   "log_date",
+   "engine_id"
+  ],
+  "cols": [
+   "log_date",
+   "engine_id",
+   "hm_start",
+   "hm_end",
+   "running_h",
+   "reported_by"
+  ],
+  "group": "SMD",
   "where": null,
   "order": null
  },

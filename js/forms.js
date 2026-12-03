@@ -8,7 +8,7 @@ import * as Auth from "./auth.js";
 
 export function refRows(f, current) {
   const w = f.where || {};
-  return DB.live(f.ref).filter((r) => (r.active !== false || r.id === current) && Object.entries(w).every(([k, v]) => (Array.isArray(v) ? v.includes(r[k]) : r[k] === v)))
+  return DB.live(f.ref).filter((r) => (r.active !== false || r.id === current) && (!f.filter || r.id === current || f.filter(r)) && Object.entries(w).every(([k, v]) => (Array.isArray(v) ? v.includes(r[k]) : r[k] === v)))
     .sort((a, b) => labelOf(f.ref, a).localeCompare(labelOf(f.ref, b), undefined, { numeric: true }));
 }
 export const show = (t, f, row) => {            // a value as the person reads it
@@ -42,7 +42,7 @@ export function formSheet(t, row, opts = {}) {
   const S = SC(t), base = { ...Object.fromEntries(S.fields.filter((f) => f.d !== undefined).map((f) => [f.n, f.d])), ...(opts.defaults || {}), ...(row || {}) };
   const cs = {}, msgs = {}, wrap = {};
   const body = h("div", { class: "form" }, S.fields.filter((f) => !(opts.hide || []).includes(f.n)).map((f) => {
-    const c = cs[f.n] = control(f, base[f.n]); const m = msgs[f.n] = h("div", { class: "err" });
+    const c = cs[f.n] = control(opts.refFilter?.[f.n] ? { ...f, filter: opts.refFilter[f.n] } : f, base[f.n]); const m = msgs[f.n] = h("div", { class: "err" });
     const locked = f.lock && row?.id && Auth.role() !== "admin"; if (locked) c.el.disabled = true;
     return wrap[f.n] = h("label", { class: "fld" + (f.t === "bool" ? " chk" : "") }, h("span", {}, f.l, f.req ? h("b", { class: "req" }, " *") : "", f.lock ? h("small", { class: "muted", title: "Locked once saved" }, " 🔒") : ""), c.el, m);
   }));

@@ -45,8 +45,23 @@ const factor = (v) => {
 };
 
 /** fill what can be worked out, so the encoder keys less */
+/** litres in a tank at a sounding (or ullage) in cm: calibration table first, else the tank's shape */
+export function tankVolume(tk, cm) {
+  if (!tk || !isNum(cm)) return NaN;
+  const cal = DB.live("craft_tank_cal").filter((r) => r.tank_id === tk.id && isNum(r.level_cm) && isNum(r.volume_l)).sort((a, b) => a.level_cm - b.level_cm);
+  const H = +tk.height_m || +tk.diameter_m || 0, lvl = tk.basis === "Ullage" ? H * 100 - cm : cm;
+  if (cal.length >= 2) { if (lvl <= cal[0].level_cm) return cal[0].volume_l; const L = cal.at(-1); if (lvl >= L.level_cm) return L.volume_l;
+    const i = cal.findIndex((r) => r.level_cm >= lvl), a = cal[i - 1], b = cal[i]; return a.volume_l + ((lvl - a.level_cm) / (b.level_cm - a.level_cm)) * (b.volume_l - a.volume_l); }
+  const hgt = Math.max(0, lvl / 100);
+  if (tk.shape === "Rectangular" && +tk.length_m && +tk.width_m) return tk.length_m * tk.width_m * Math.min(hgt, +tk.height_m || hgt) * 1000;
+  if (tk.shape === "Vertical cylinder" && +tk.diameter_m) return Math.PI * (tk.diameter_m / 2) ** 2 * Math.min(hgt, +tk.height_m || hgt) * 1000;
+  if (tk.shape === "Horizontal cylinder" && +tk.diameter_m && +tk.length_m) { const r = tk.diameter_m / 2, x = Math.min(hgt, 2 * r); return (r * r * Math.acos((r - x) / r) - (r - x) * Math.sqrt(Math.max(0, 2 * r * x - x * x))) * tk.length_m * 1000; }
+  return NaN;
+}
 export function derive(t, v) {
   const o = { ...v };
+  if (t === "craft_rob" && isNum(o.level_cm) && !isNum(o.rob_l)) { const v2 = tankVolume(DB.get("craft_tank", o.tank_id), +o.level_cm); if (isNum(v2)) o.rob_l = Math.round(v2); }
+  if (t === "craft_engine_log" && isNum(o.hm_start) && isNum(o.hm_end) && !isNum(o.running_h) && +o.hm_end >= +o.hm_start) o.running_h = Math.round((o.hm_end - o.hm_start) * 100) / 100;
   if (t === "trip_ticket") {
     if (empty(o.booklet_id) && isNum(o.ticket_no)) { const b = DB.live("ticket_booklet").find((x) => +o.ticket_no >= x.series_from && +o.ticket_no <= x.series_to); if (b) o.booklet_id = b.id; }
     const rt = DB.get("haul_route", o.haul_route_id);
@@ -129,6 +144,22 @@ export function check(t, v, self) {
     if (v.event_time && v.event_end && !e.event_end) {
       const hit = sibs.find((r) => r.event_time && r.event_end && String(r.event_time).slice(0, 16) < String(v.event_end).slice(0, 16) && String(v.event_time).slice(0, 16) < String(r.event_end).slice(0, 16));
       if (hit) e.event_end = `Overlaps another period: ${String(hit.event_time).slice(0, 16).replace("T", " ")} to ${String(hit.event_end).slice(11, 16)} (${String(hit.description || "").slice(0, 40)}). Periods must not overlap.`;
+    }
+  }
+  if (["craft_sof", "craft_rob", "craft_engine_log"].includes(t)) {
+    const dp = DB.get("craft_deployment", v.deployment_id), cid = dp?.craft_id;
+    if (t === "craft_rob" && v.tank_id && DB.get("craft_tank", v.tank_id)?.craft_id !== cid) e.tank_id = "This tank is not on this craft";
+    if (t === "craft_rob" && !isNum(v.level_cm) && !isNum(v.rob_l)) e.rob_l = "Enter the sounding (cm) or the ROB in litres";
+    if (t === "craft_rob" && isNum(v.level_cm) && !isNum(v.rob_l)) e.level_cm = "No calibration table or tank dimensions for this tank: enter the ROB in litres";
+    if (t === "craft_engine_log" && v.engine_id && DB.get("craft_engine", v.engine_id)?.craft_id !== cid) e.engine_id = "This engine is not on this craft";
+    if (t === "craft_engine_log" && isNum(v.hm_start) && isNum(v.hm_end) && +v.hm_end < +v.hm_start) e.hm_end = "Lower than the start reading";
+    if (t === "craft_engine_log" && isNum(v.running_h) && +v.running_h > 24) e.running_h = "More than 24 hours in a day";
+    if (t === "craft_sof") {
+      if (v.event_end && v.event_time && String(v.event_end) < String(v.event_time)) e.event_end = "Ends before it starts";
+      const names = DB.live("craft_engine").filter((x) => x.craft_id === cid).map((x) => x.name), bad = String(v.engines || "").split(",").map((x) => x.trim()).filter(Boolean).filter((x) => !names.some((n) => n.toLowerCase() === x.toLowerCase()));
+      if (bad.length) e.engines = `Not an engine of this craft: ${bad.join(", ")}. Engines: ${names.join(", ") || "none enrolled"}`;
+      if (v.event_time && v.event_end && !e.event_end) { const hit = DB.live("craft_sof").find((r) => r.id !== self?.id && r.id !== v.id && r.deployment_id === v.deployment_id && r.event_end && String(r.event_time).slice(0, 16) < String(v.event_end).slice(0, 16) && String(v.event_time).slice(0, 16) < String(r.event_end).slice(0, 16));
+        if (hit) e.event_end = `Overlaps ${String(hit.event_time).slice(0, 16).replace("T", " ")} to ${String(hit.event_end).slice(11, 16)} (${String(hit.description || hit.category || "").slice(0, 40)})`; }
     }
   }
   if (t === "lct_trip") {
