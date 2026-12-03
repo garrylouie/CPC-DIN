@@ -55,3 +55,5 @@ tbody tr { cursor:pointer; } tbody tr:hover { background:#f6f8fc; } tr.dim td { 
 th.sortable { cursor:pointer; user-select:none; } th.sortable:hover { color:var(--ink,#18202f); } th.over { background:#e8eefc; }
 th .mv { border:1px solid var(--line); background:#fff; border-radius:5px; padding:0 6px; margin:0 4px; cursor:pointer; font-size:14px; }
 .btn.on { background:#18202f; color:#fff; }
+.tbl { overflow:auto; } .tbl thead th { position:sticky; top:0; z-index:2; background:#eef1f7; box-shadow:0 1px 0 var(--line); }
+tr.dragrow { cursor:grab; } tr.dragrow.over td { background:#e8eefc; } td.grip { white-space:nowrap; color:#6b7280; } td.grip .mv { border:1px solid var(--line); background:#fff; border-radius:5px; padding:0 6px; margin-left:4px; cursor:pointer; }

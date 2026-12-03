@@ -3,6 +3,7 @@ import { SCHEMA } from "./schema.js";
 import { S as SC } from "./fields.js";
 import { fieldsSheet, saveLayout } from "./fieldsui.js";
 import * as DB from "./db.js";
+import * as Auth from "./auth.js";
 import { h, btn, toast, confirmBox } from "./ui.js";
 import { formSheet, show } from "./forms.js";
 import { importSheet } from "./imp.js";
@@ -56,29 +57,53 @@ export function listView(t, opts = {}) {
       arrange ? h("button", { class: "mv", type: "button", title: "Move left", onclick: (e) => { e.stopPropagation(); moveCol(f.n, -1); } }, "‹") : null,
       f.l + mark,
       arrange ? h("button", { class: "mv", type: "button", title: "Move right", onclick: (e) => { e.stopPropagation(); moveCol(f.n, 1); } }, "›") : null); };
+  // ---- manual row order (shared, kept in one field_def row per table) and its lock
+  const rowDef = () => DB.live("field_def").find((d) => d.tbl === t && d.key === "__rows");
+  const rowOrder = () => String(rowDef()?.opts || "").split(",").filter(Boolean), rowLocked = () => /\block\b/.test(rowDef()?.flags || "");
+  const manualOk = !opts.rows && !opts.sort && opts.manual !== false;
+  let rowMode = false, dragId = null;
+  const saveRows = async (ids, lock = rowLocked()) => { const d = rowDef(), p = { label: "__rows", hidden: false, opts: ids.join(","), flags: lock ? "lock" : "" }; await DB.save("field_def", d ? p : { tbl: t, key: "__rows", ...p }, d || null); };
+  const moveRow = async (id, to) => {           // to: target row id, or +1 / -1
+    const ids = DB.live(t).sort(byOrder).map((r) => r.id), i = ids.indexOf(id), j = typeof to === "number" ? i + to : ids.indexOf(to);
+    if (i < 0 || j < 0 || j >= ids.length || i === j) return; ids.splice(j, 0, ids.splice(i, 1)[0]); await saveRows(ids); draw();
+  };
+  const byOrder = (a, b) => { const o = rowOrder(), x = o.indexOf(a.id), y = o.indexOf(b.id); return (x < 0 ? 1e6 : x) - (y < 0 ? 1e6 : y) || labelOf(t, a).localeCompare(labelOf(t, b), undefined, { numeric: true }); };
+  const arrBtn = btn("Arrange rows", () => { if (rowLocked()) return toast("The row order is locked. An admin can unlock it.", true); rowMode = !rowMode; if (rowMode) { localStorage.removeItem(pk); q.value = ""; } draw(); });
+  const lockBtn = btn("Lock rows", async () => { const lk = rowLocked(); if (lk && Auth.role() !== "admin") return toast("Only an admin can unlock the row order", true); rowMode = false; await saveRows(rowOrder().length ? rowOrder() : DB.live(t).sort(byOrder).map((r) => r.id), !lk); toast(lk ? "Row order unlocked" : "Row order locked"); draw(); });
   const body = h("div", { class: "tbl" }), delSel = btn("Delete selected", () => removeMany(t, DB.live(t).filter((r) => sel.has(r.id)), () => { sel.clear(); draw(); }), "danger");
   const draw = () => {
     fields = colsNow();
     const term = q.value.trim().toLowerCase();
     const rows = (opts.rows ? opts.rows() : DB.live(t)).filter((r) => !term || fields.some((f) => show(t, f, r).toLowerCase().includes(term)));
     const c = getSort(), cf = c && fields.find((f) => f.n === c.n);
-    const sorted = cf ? rows.sort((a, b) => { const x = val(cf, a), y = val(cf, b); return (x < y ? -1 : x > y ? 1 : 0) * c.dir; }) : opts.sort ? rows.sort(opts.sort) : rows.sort((a, b) => labelOf(t, a).localeCompare(labelOf(t, b), undefined, { numeric: true }));
+    const custom = manualOk && !cf && (rowMode || rowOrder().length);
+    const sorted = custom ? rows.sort(byOrder) : cf ? rows.sort((a, b) => { const x = val(cf, a), y = val(cf, b); return (x < y ? -1 : x > y ? 1 : 0) * c.dir; }) : opts.sort ? rows.sort(opts.sort) : rows.sort((a, b) => labelOf(t, a).localeCompare(labelOf(t, b), undefined, { numeric: true }));
     const shown = sorted.slice(0, 300), canDel = opts.canDelete !== false;
     for (const id of [...sel]) if (!DB.live(t).some((r) => r.id === id)) sel.delete(id);
     delSel.style.display = sel.size && canDel ? "" : "none"; delSel.textContent = `Delete selected (${sel.size})`;
     const all = h("input", { type: "checkbox", title: "Select all shown", checked: shown.length > 0 && shown.every((r) => sel.has(r.id)), onclick: (e) => { e.stopPropagation(); shown.forEach((r) => (e.target.checked ? sel.add(r.id) : sel.delete(r.id))); draw(); } });
-    body.replaceChildren(sorted.length ? h("table", {}, h("thead", {}, h("tr", {}, canDel ? h("th", {}, all) : null, fields.map(th), h("th", {}, ""))),
-      h("tbody", {}, shown.map((r) => h("tr", { class: r.active === false || r.ticket_state === "void" ? "dim" : "", onclick: () => formSheet(t, r, { ...(opts.form || {}), onSaved: draw }) },
+    const lk = rowLocked(); if (lk) rowMode = false;
+    arrBtn.style.display = lockBtn.style.display = manualOk ? "" : "none"; arrBtn.classList.toggle("on", rowMode); arrBtn.textContent = rowMode ? "Done arranging rows" : "Arrange rows";
+    lockBtn.textContent = lk ? "🔒 Unlock rows" : "Lock rows"; lockBtn.classList.toggle("on", lk);
+    const drag = rowMode && !term;
+    body.replaceChildren(sorted.length ? h("table", {}, h("thead", {}, h("tr", {}, drag ? h("th", {}, "") : null, canDel ? h("th", {}, all) : null, fields.map(th), h("th", {}, ""))),
+      h("tbody", {}, shown.map((r) => h("tr", { class: (r.active === false || r.ticket_state === "void" ? "dim" : "") + (drag ? " dragrow" : ""), draggable: drag ? "true" : null, onclick: () => formSheet(t, r, { ...(opts.form || {}), onSaved: draw }),
+        ondragstart: drag ? (e) => { dragId = r.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", r.id); } : null,
+        ondragover: drag ? (e) => { e.preventDefault(); e.currentTarget.classList.add("over"); } : null, ondragleave: drag ? (e) => e.currentTarget.classList.remove("over") : null,
+        ondrop: drag ? (e) => { e.preventDefault(); e.currentTarget.classList.remove("over"); const id = dragId || e.dataTransfer.getData("text/plain"); dragId = null; if (id && id !== r.id) moveRow(id, r.id); } : null },
+        drag ? h("td", { class: "grip", onclick: (e) => e.stopPropagation() }, h("span", { title: "Drag to move" }, "⠿"), h("button", { class: "mv", type: "button", title: "Move up", onclick: (e) => { e.stopPropagation(); moveRow(r.id, -1); } }, "↑"), h("button", { class: "mv", type: "button", title: "Move down", onclick: (e) => { e.stopPropagation(); moveRow(r.id, 1); } }, "↓")) : null,
         canDel ? h("td", { onclick: (e) => e.stopPropagation() }, h("input", { type: "checkbox", checked: sel.has(r.id), onclick: (e) => { e.stopPropagation(); e.target.checked ? sel.add(r.id) : sel.delete(r.id); draw(); } })) : null,
         fields.map((f) => h("td", { class: f.t === "num" || f.t === "int" ? "r" : "" }, show(t, f, r))),
         h("td", { class: "acts" }, h("button", { class: "ed", type: "button", title: "Edit", onclick: (e) => { e.stopPropagation(); formSheet(t, r, { ...(opts.form || {}), onSaved: draw }); } }, "Edit"), !canDel ? "" : h("button", { class: "x", type: "button", title: "Delete", onclick: (e) => { e.stopPropagation(); remove(t, r, draw); } }, "×")))))) : h("div", { class: "empty" }, term ? "No match." : `No ${S.title.toLowerCase()} yet.`),
       sorted.length > 300 ? h("p", { class: "muted" }, `Showing 300 of ${sorted.length}. Use search.`) : null);
-    opts.onDraw?.(sorted);
+    opts.onDraw?.(sorted); fit();
   };
+  const fit = () => { if (!body.isConnected) return; const top = body.getBoundingClientRect().top; body.style.maxHeight = Math.max(220, window.innerHeight - Math.max(top, 0) - 14) + "px"; };   // the table scrolls inside; the tabs, buttons and header row stay put
+  const onResize = () => (root.isConnected ? fit() : window.removeEventListener("resize", onResize)); window.addEventListener("resize", onResize);
   q.addEventListener("input", draw);
   const unsub = DB.subscribe((x) => { if (!root.isConnected) return unsub(); if (x === t) draw(); });
   const nb = btn("+ New", () => formSheet(t, null, { ...(opts.form || {}), defaults: opts.defaults?.(), onSaved: draw, next: opts.next }), "primary"); nb.setAttribute("data-new", "");
   root.append(h("div", { class: "bar" }, q, nb,
-    delSel, (() => { const b = btn("Arrange columns", () => { arrange = !arrange; b.classList.toggle("on", arrange); b.textContent = arrange ? "Done arranging" : "Arrange columns"; draw(); }); return b; })(), btn("Fields", () => fieldsSheet(t, draw)), opts.imp === false ? null : btn("Excel", () => importSheet(t, { ...(opts.imp || {}), after: draw })), ...(opts.extra || [])), body);
-  draw(); return root;
+    delSel, arrBtn, lockBtn, (() => { const b = btn("Arrange columns", () => { arrange = !arrange; b.classList.toggle("on", arrange); b.textContent = arrange ? "Done arranging" : "Arrange columns"; draw(); }); return b; })(), btn("Fields", () => fieldsSheet(t, draw)), opts.imp === false ? null : btn("Excel", () => importSheet(t, { ...(opts.imp || {}), after: draw })), ...(opts.extra || [])), body);
+  draw(); requestAnimationFrame(fit); setTimeout(fit, 300); return root;
 }
