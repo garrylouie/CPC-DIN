@@ -6,7 +6,7 @@ import * as V from "./views.js";
 import { h, card, btn, toast, confirmBox } from "./ui.js";
 import { VERSION } from "./config.js";
 
-const ROUTES = { home: ["Home", V.home], tickets: ["Tickets", V.tickets], smd: ["SMD", V.smd], production: ["Production", V.production], master: ["Master data", V.master], more: ["More", V.more] };
+const ROUTES = { home: ["Home", V.home], production: ["Material Movement", V.production], smd: ["Shipment", V.smd], master: ["Master data", V.master], more: ["More", V.more] };
 const app = document.body;
 const screen = (...k) => { app.replaceChildren(...k); };
 
@@ -31,7 +31,7 @@ async function signOut() {
   if (n && !(await confirmBox(`${n} entr${n > 1 ? "ies are" : "y is"} not sent to the server yet and would be lost. Sign out anyway?`, "Sign out"))) return;
   Auth.signOut(); await DB.wipeLocal(); localStorage.removeItem("cpcdin_uid"); location.hash = ""; login();
 }
-const route = () => { const r = (location.hash || "").slice(1); return ROUTES[r] ? r : "home"; };
+const route = () => { const r = (location.hash || "").slice(1); if (r === "tickets") { localStorage.setItem("cpcdin_mm_mod", "entry"); return "production"; } return ROUTES[r] ? r : "home"; };
 function shell() {
   const main = h("main", { id: "main" }), dot = h("button", { class: "sync", onclick: () => go("more") }), head = h("header", {}, h("b", {}, "CPC-DIN"), h("span", { class: "sub" }, "Mine Production"), dot);
   const nav = h("nav", {}, Object.entries(ROUTES).map(([k, [l]]) => h("button", { "data-r": k, onclick: () => go(k) }, l)));

@@ -23,19 +23,12 @@ const pref = (k, d) => localStorage.getItem("cpcdin_" + k) || d, setPref = (k, v
 export function home(root, go) {
   const t = today(), n = DB.live("trip_ticket").filter((r) => r.prod_date === t).length;
   root.append(card("Today", h("div", { class: "kv" }, h("div", {}, h("span", {}, "Trip tickets keyed today"), h("b", {}, String(n))), h("div", {}, h("span", {}, "Waiting to send"), h("b", {}, String(Sync.status.pending))))),
-    h("div", { class: "tiles" }, btn("New trip ticket", () => { go("tickets"); setTimeout(() => document.querySelector("[data-new]")?.click(), 50); }, "primary big"),
-      btn("Tickets", () => go("tickets"), "big"), btn("Monthly production", () => go("production"), "big"), btn("Master data", () => go("master"), "big")));
+    h("div", { class: "tiles" }, btn("New trip ticket", () => { setPref("mm_mod", "entry"); go("production"); setTimeout(() => document.querySelector("[data-new]")?.click(), 50); }, "primary big"),
+      btn("Trip tickets", () => { setPref("mm_mod", "entry"); go("production"); }, "big"), btn("Monthly production", () => { setPref("mm_mod", "monthly"); go("production"); }, "big"), btn("Master data", () => go("master"), "big")));
   const setup = ["equipment_unit", "mining_area", "stock_pile"].filter((x) => !DB.live(x).length);
   if (setup.length) root.append(card("Set up first", h("p", {}, "Trip tickets need these registers. Import or add them under Master data: "), h("p", {}, h("b", {}, setup.map((x) => SC(x).title).join(", ")))));
 }
 
-export function tickets(root) {
-  const mods = [["entry", "Daily entry"], ["sum", "Summary"]], tabs = h("div", { class: "tabs" }), body = h("div", {});
-  const draw = () => { const m = pref("tk_mod", "entry"), pane = h("div", {});
-    tabs.replaceChildren(...mods.map(([k, l]) => h("button", { class: k === m ? "on" : "", onclick: () => { setPref("tk_mod", k); draw(); } }, l)));
-    body.replaceChildren(pane); (m === "sum" ? ticketSummary : ticketEntry)(pane); };
-  root.append(tabs, body); draw();
-}
 function ticketEntry(root) {
   const date = h("input", { type: "date", value: pref("date", today()), onchange: () => { setPref("date", date.value); redraw(); } });
   const shift = h("select", { onchange: () => { setPref("shift", shift.value); redraw(); } }, ["day", "night", "long"].map((s) => h("option", { value: s, selected: s === pref("shift", "day") }, cap(s) + " shift")));
@@ -60,7 +53,15 @@ function ticketEntry(root) {
 }
 function bookletSheet() { const c = sheet("Ticket booklets", listView("ticket_booklet", { imp: { note: "One row per booklet: first and last ticket number." } }), [{ label: "Close", onclick: (cl) => cl() }]); }
 
+/** Material Movement: trip tickets, their summary and the monthly production */
 export function production(root) {
+  const mods = [["entry", "Trip tickets"], ["sum", "Ticket summary"], ["monthly", "Monthly production"]], tabs = h("div", { class: "tabs" }), body = h("div", {});
+  const draw = () => { const m = pref("mm_mod", "entry"), pane = h("div", {});
+    tabs.replaceChildren(...mods.map(([k, l]) => h("button", { class: k === m ? "on" : "", onclick: () => { setPref("mm_mod", k); draw(); } }, l)));
+    body.replaceChildren(pane); ({ entry: ticketEntry, sum: ticketSummary, monthly: monthlyProduction })[m](pane); };
+  root.append(tabs, body); draw();
+}
+function monthlyProduction(root) {
   root.append(card("Monthly production", h("p", { class: "muted" }, "One row per month and operator (CPC, MMO), with mining area or tenement when known; leave both blank for a site total. Limonite and saprolite add up from the pit routes, and ore total from the classes, unless you type them."),
     listView("mpd_production", { sort: (a, b) => b.period.localeCompare(a.period), canDelete: true,
       imp: { rows: Array.from({ length: 12 }, (_, i) => ({ period: `2026-${String(i + 1).padStart(2, "0")}` })), note: "Month must be YYYY-MM. Give a mining area or a tenement, or leave both blank for a site total." } })));

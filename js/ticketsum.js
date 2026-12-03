@@ -49,13 +49,13 @@ export function ticketSummary(root) {
   };
   const table = (R) => h("table", { class: "rep-t small" },
     h("thead", {}, h("tr", {}, ...dims.map((d) => h("th", {}, label(d))), h("th", { class: "r" }, "Trips"), h("th", { class: "r" }, "WMT"), h("th", { class: "r" }, "BCM"), h("th", { class: "r" }, "Late receipts"), h("th", {}, "Ticket nos."))),
-    h("tbody", {}, R.rows.map((g) => h("tr", {}, ...g.keys.map((k) => h("td", {}, k || "—")), h("td", { class: "r" }, fmt(g.trips)), h("td", { class: "r" }, fmt(g.wmt)), h("td", { class: "r" }, g.bcm ? fmt(g.bcm, 1) : ""), h("td", { class: "r" }, g.late || ""), h("td", {}, range(g.nos))))),
+    h("tbody", {}, R.rows.length ? null : h("tr", {}, h("td", { colspan: dims.length + 5, class: "muted" }, "No trip tickets in this period.")), R.rows.map((g) => h("tr", {}, ...g.keys.map((k) => h("td", {}, k || "—")), h("td", { class: "r" }, fmt(g.trips)), h("td", { class: "r" }, fmt(g.wmt)), h("td", { class: "r" }, g.bcm ? fmt(g.bcm, 1) : ""), h("td", { class: "r" }, g.late || ""), h("td", {}, range(g.nos))))),
     h("tfoot", {}, h("tr", {}, h("th", { colspan: Math.max(1, dims.length) }, `Total · ${R.rows.length} line(s)`), h("th", { class: "r" }, fmt(R.tot.trips)), h("th", { class: "r" }, fmt(R.tot.wmt)), h("th", { class: "r" }, R.tot.bcm ? fmt(R.tot.bcm, 1) : ""), h("th", { class: "r" }, R.tot.late || ""), h("th", {}, ""))));
   const draw = () => {
     save(); drawPicks();
     const T = tickets(), R = summarize(T, dims);
     sum.replaceChildren(h("b", {}, `${fmt(R.tot.trips)} trip(s)`), ` · ${fmt(R.tot.wmt)} WMT`, R.tot.bcm ? ` · ${fmt(R.tot.bcm, 1)} BCM` : "", R.tot.late ? ` · ${R.tot.late} late receipt(s)` : "", ` · ${R.rows.length} line(s)`);
-    box.replaceChildren(T.length ? table(R) : h("p", { class: "muted" }, "No trip tickets in this period."));
+    box.replaceChildren(table(R));
   };
   const print = () => { const R = summarize(tickets(), dims); if (!R.rows.length) return toast("No trip tickets in this period", true);
     printView(h("div", { class: "rep wide" }, letterhead("TRIP TICKET SUMMARY", `${from.value || "start"} to ${to.value || "today"} · grouped by ${dims.map(label).join(", ") || "nothing (grand total)"}${voids.value === "live" ? "" : voids.value === "all" ? " · void tickets included" : " · void tickets only"}`), table(R), signs())); };
