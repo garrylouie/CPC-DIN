@@ -1,4 +1,5 @@
-// Driver hauling incentive: shift windows, rate lookup and the per-driver summary. Rates are visible to admin, HRA Head, OM and RMM only (also enforced on the server).
+// Incentives: drivers per trip (by haul route), loading and receiving operators per hour (BH shift log × rate, shared over their tickets).
+// Rates are visible to admin, HRA Head, OM and RMM only (also enforced on the server). Amounts are worked out on screen, never stored on a ticket.
 import * as DB from "./db.js";
 import * as Auth from "./auth.js";
 
@@ -6,33 +7,48 @@ export const RATE_ROLES = ["admin", "hra_head", "om", "rmm"];
 export const canSeeRates = () => RATE_ROLES.includes(Auth.role());
 export const canApproveLate = () => ["admin", "om"].includes(Auth.role());
 
-// [start, end] per shift; an end of 24:00 or past it runs into the next calendar day, which still counts on the shift date
-const WIN = { "2 x 8-hr": { day: ["07:00", "16:00"], night: ["16:00", "24:00"] }, "1 long shift": { long: ["07:00", "22:00"] }, "2 x 12-hr": { day: ["07:00", "19:00"], night: ["19:00", "31:00"] } };
-/** the scheme recorded for that exact day (Daily shift scheme), or null when nobody recorded it */
-export const schemeOn = (date) => DB.live("shift_day").find((s) => s.shift_date === date)?.scheme || null;
-export const shiftsOf = (scheme) => Object.keys(WIN[scheme] || {});
+/** the shift type recorded for that day (HRA → Daily shift scheme), or null */
+export const shiftTypeOn = (date) => (date ? DB.live("shift_day").find((s) => s.shift_date === date)?.shift_type_id || null : null);
 const addDays = (d, n) => { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
-/** latest allowed receipt time ("YYYY-MM-DDTHH:MM") for a ticket, or null when no schedule covers it */
-export function shiftEnd(date, shift) {
-  const w = WIN[schemeOn(date)]?.[shift]; if (!w) return null;
-  const [hh, mm] = w[1].split(":").map(Number);
-  return `${addDays(date, Math.floor(hh / 24))}T${String(hh % 24).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+/** latest allowed receipt time ("YYYY-MM-DDTHH:MM") for a ticket: the shift's end, on the next day when it ends at or before it starts */
+export function shiftEnd(date, shiftId) {
+  const s = DB.get("shift_slot", shiftId); if (!s || !date || !s.ends) return null;
+  return `${String(s.ends) <= String(s.starts) ? addDays(date, 1) : date}T${String(s.ends).slice(0, 5)}`;
 }
-export const isLate = (t) => { const e = t.time_received && shiftEnd(t.prod_date, t.shift); return !!e && String(t.time_received).slice(0, 16) > e; };
-/** received tickets that cannot be checked (no scheme that day) or came in after the shift end */
+export const isLate = (t) => { const e = t.time_received && shiftEnd(t.prod_date, t.shift_id); return !!e && String(t.time_received).slice(0, 16) > e; };
+const shiftName = (id) => DB.get("shift_slot", id)?.name || "";
+/** received tickets that cannot be checked (no shift type recorded that day) or came in after the shift end */
 export function lateList(from, to) {
   return DB.live("trip_ticket").filter((t) => t.ticket_state === "received" && t.prod_date >= from && t.prod_date <= to)
-    .map((t) => ({ t, end: shiftEnd(t.prod_date, t.shift), scheme: schemeOn(t.prod_date) }))
+    .map((t) => ({ t, end: shiftEnd(t.prod_date, t.shift_id), scheme: DB.get("shift_type", shiftTypeOn(t.prod_date))?.name || null, shift: shiftName(t.shift_id) }))
     .filter((x) => !x.scheme || !x.end || String(x.t.time_received || "").slice(0, 16) > x.end)
     .sort((a, b) => a.t.prod_date.localeCompare(b.t.prod_date) || a.t.ticket_no - b.t.ticket_no);
 }
 
-/** rate in force on a date: a row for the route wins, else a row for its class; the latest "Effective from" on or before the date */
+const latest = (xs, date) => xs.filter((r) => r.active !== false && (!r.effective_from || r.effective_from <= date)).sort((a, b) => String(b.effective_from || "").localeCompare(String(a.effective_from || "")))[0] || null;
+/** driver rate in force on a date: a row for the route wins, else a row for its class */
 export function rateFor(route, date) {
-  const ok = (r) => r.active !== false && r.rate_php != null && r.rate_php !== "" && (!r.effective_from || r.effective_from <= date);
-  const pick = (xs) => xs.filter(ok).sort((a, b) => String(b.effective_from || "").localeCompare(String(a.effective_from || "")))[0] || null;
-  const all = DB.live("hauling_incentive");
-  return pick(all.filter((r) => r.haul_route_id === route.id)) || (route.haul_class ? pick(all.filter((r) => !r.haul_route_id && r.haul_class === route.haul_class)) : null);
+  const all = DB.live("hauling_incentive").filter((r) => r.rate_php != null && r.rate_php !== "");
+  return latest(all.filter((r) => r.haul_route_id === route.id), date) || (route.haul_class ? latest(all.filter((r) => !r.haul_route_id && r.haul_class === route.haul_class), date) : null);
+}
+/** operator rate (PHP per hour) for a role and hauling activity on a date: a row for the activity wins, else a row with no activity */
+export function opRate(role, activityId, date) {
+  const all = DB.live("operator_incentive").filter((r) => r.role === role && r.rate_php_hr != null && r.rate_php_hr !== "");
+  return latest(all.filter((r) => r.activity_id === activityId), date) || latest(all.filter((r) => !r.activity_id), date);
+}
+const counts = (t) => t && t.ticket_state === "received" && (!isLate(t) || t.late_ok);
+/** one ticket's incentives: { haul, load, recv } in PHP (null where it cannot be worked out) */
+export function ticketIncentives(t) {
+  const out = { haul: null, load: null, recv: null }; if (!counts(t)) return out;
+  const route = DB.get("haul_route", t.haul_route_id), r = route && rateFor(route, t.prod_date); if (r) out.haul = +r.rate_php;
+  for (const [k, role, bh, op] of [["load", "Loading", "loader_id", "loader_op_id"], ["recv", "Receiving", "receiver_id", "receiver_op_id"]]) {
+    if (!t[bh] || !t[op]) continue;
+    const log = DB.live("bh_shift_log").find((l) => l.log_date === t.prod_date && l.shift_id === t.shift_id && l.unit_id === t[bh] && l.operator_id === t[op] && l.role === role);
+    const rate = log && opRate(role, log.activity_id || t.activity_id, t.prod_date); if (!log || !rate || !+log.hours) continue;
+    const n = DB.live("trip_ticket").filter((x) => counts(x) && x.prod_date === t.prod_date && x.shift_id === t.shift_id && x[bh] === t[bh] && x[op] === t[op]).length;
+    out[k] = n ? (+log.hours * +rate.rate_php_hr) / n : null;
+  }
+  return out;
 }
 
 /** per-driver totals for tickets dated from..to (shift date), plus the tickets that do not count and why */
@@ -43,9 +59,9 @@ export function summary(from, to) {
     const no = (why) => issues.push({ t, why });
     const route = DB.get("haul_route", t.haul_route_id);
     if (!t.driver_id) { no("No driver"); continue; }
-    if (!route) { no("No haul route"); continue; }
+    if (!route) { no("No haul route for this activity, source and destination"); continue; }
     if (t.ticket_state !== "received") { no("Not received"); continue; }
-    if (!schemeOn(t.prod_date)) { no(`No shift scheme recorded for ${t.prod_date}`); continue; }
+    if (!shiftTypeOn(t.prod_date)) { no(`No shift type recorded for ${t.prod_date}`); continue; }
     if (isLate(t) && !t.late_ok) { no("Received after shift end, waiting for OM approval"); continue; }
     if (!route.haul_class) { no(`Route ${route.route || route.source} has no distance`); continue; }
     const rate = rateFor(route, t.prod_date);

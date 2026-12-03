@@ -407,27 +407,50 @@ export const SCHEMA = {
     "req": true
    },
    {
-    "n": "shift",
-    "t": "sel",
-    "l": "Shift",
-    "req": true,
-    "opts": [
-     "day",
-     "night",
-     "long"
-    ],
-    "d": "day"
+    "n": "shift_type_id",
+    "t": "ref",
+    "l": "Shift type",
+    "ref": "shift_type"
    },
    {
-    "n": "haul_route_id",
+    "n": "shift_id",
     "t": "ref",
-    "l": "Haul route",
-    "ref": "haul_route"
+    "l": "Shift",
+    "req": true,
+    "ref": "shift_slot"
+   },
+   {
+    "n": "activity_id",
+    "t": "ref",
+    "l": "Hauling activity",
+    "req": true,
+    "ref": "hauling_activity"
+   },
+   {
+    "n": "material_id",
+    "t": "ref",
+    "l": "Material",
+    "req": true,
+    "ref": "material"
+   },
+   {
+    "n": "source_id",
+    "t": "ref",
+    "l": "Source",
+    "req": true,
+    "ref": "haul_point"
+   },
+   {
+    "n": "dest_id",
+    "t": "ref",
+    "l": "Destination",
+    "req": true,
+    "ref": "haul_point"
    },
    {
     "n": "truck_id",
     "t": "ref",
-    "l": "Truck",
+    "l": "DT ID",
     "req": true,
     "ref": "equipment_unit",
     "where": {
@@ -441,9 +464,14 @@ export const SCHEMA = {
     "ref": "hr_person"
    },
    {
+    "n": "time_loaded",
+    "t": "ts",
+    "l": "Time loaded"
+   },
+   {
     "n": "loader_id",
     "t": "ref",
-    "l": "Loader / excavator",
+    "l": "Loading BH",
     "ref": "equipment_unit",
     "where": {
      "equip_type": [
@@ -453,51 +481,10 @@ export const SCHEMA = {
     }
    },
    {
-    "n": "material",
-    "t": "sel",
-    "l": "Material",
-    "req": true,
-    "opts": [
-     "ore",
-     "waste",
-     "topsoil"
-    ],
-    "d": "ore"
-   },
-   {
-    "n": "block_id",
+    "n": "loader_op_id",
     "t": "ref",
-    "l": "From mining area",
-    "ref": "mining_area"
-   },
-   {
-    "n": "ore_class",
-    "t": "sel",
-    "l": "Ore class",
-    "opts": [
-     "limonite",
-     "transition",
-     "saprolite",
-     "lowgrade",
-     "mixed"
-    ]
-   },
-   {
-    "n": "dest_pile_id",
-    "t": "ref",
-    "l": "To stock pile",
-    "ref": "stock_pile"
-   },
-   {
-    "n": "dest_dump_id",
-    "t": "ref",
-    "l": "To dump",
-    "ref": "dump"
-   },
-   {
-    "n": "time_loaded",
-    "t": "ts",
-    "l": "Time loaded"
+    "l": "Loading operator",
+    "ref": "hr_person"
    },
    {
     "n": "time_received",
@@ -505,16 +492,46 @@ export const SCHEMA = {
     "l": "Time received"
    },
    {
+    "n": "receiver_id",
+    "t": "ref",
+    "l": "Receiving BH",
+    "ref": "equipment_unit",
+    "where": {
+     "equip_type": [
+      "excavator",
+      "loader"
+     ]
+    }
+   },
+   {
+    "n": "receiver_op_id",
+    "t": "ref",
+    "l": "Receiving operator",
+    "ref": "hr_person"
+   },
+   {
+    "n": "material_type_id",
+    "t": "ref",
+    "l": "Material type",
+    "ref": "material_type"
+   },
+   {
+    "n": "class_id",
+    "t": "ref",
+    "l": "Material classification",
+    "ref": "ore_classification"
+   },
+   {
     "n": "wmt",
     "t": "num",
-    "l": "WMT",
+    "l": "TF (WMT)",
     "min": 0
    },
    {
-    "n": "bcm",
-    "t": "num",
-    "l": "BCM",
-    "min": 0
+    "n": "haul_route_id",
+    "t": "ref",
+    "l": "Haul route",
+    "ref": "haul_route"
    },
    {
     "n": "ticket_state",
@@ -544,6 +561,11 @@ export const SCHEMA = {
     "l": "Void reason"
    },
    {
+    "n": "encoded_by",
+    "t": "text",
+    "l": "Encoder"
+   },
+   {
     "n": "remarks",
     "t": "text",
     "l": "Remarks"
@@ -556,13 +578,23 @@ export const SCHEMA = {
   "cols": [
    "ticket_no",
    "prod_date",
-   "shift",
-   "haul_route_id",
+   "shift_id",
+   "activity_id",
+   "material_id",
+   "source_id",
+   "dest_id",
    "truck_id",
    "driver_id",
+   "time_loaded",
+   "loader_id",
+   "time_received",
+   "receiver_id",
+   "material_type_id",
+   "class_id",
    "wmt",
+   "haul_route_id",
    "ticket_state",
-   "late_receipt"
+   "encoded_by"
   ],
   "group": "Tickets",
   "where": null,
@@ -4113,7 +4145,7 @@ export const SCHEMA = {
   "order": null
  },
  "ore_classification": {
-  "title": "Ore classification",
+  "title": "Material classification",
   "fields": [
    {
     "n": "class_name",
@@ -4222,7 +4254,7 @@ export const SCHEMA = {
    "ribbon_3",
    "active"
   ],
-  "group": "GEO",
+  "group": "MPD",
   "where": null,
   "order": null
  },
@@ -4290,15 +4322,11 @@ export const SCHEMA = {
     "req": true
    },
    {
-    "n": "scheme",
-    "t": "sel",
-    "l": "Scheme",
-    "req": true,
-    "opts": [
-     "2 x 8-hr",
-     "1 long shift",
-     "2 x 12-hr"
-    ]
+    "n": "shift_type_id",
+    "t": "ref",
+    "ref": "shift_type",
+    "l": "Shift type",
+    "req": true
    },
    {
     "n": "reason",
@@ -4323,11 +4351,11 @@ export const SCHEMA = {
   ],
   "cols": [
    "shift_date",
-   "scheme",
+   "shift_type_id",
    "reason",
    "remarks"
   ],
-  "group": "MPD",
+  "group": "HRA",
   "where": null,
   "order": null
  },
@@ -4851,6 +4879,417 @@ export const SCHEMA = {
    "reported_by"
   ],
   "group": "SMD",
+  "where": null,
+  "order": null
+ },
+ "shift_type": {
+  "title": "Shift types",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Shift type",
+    "req": true
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [
+   "name"
+  ],
+  "cols": [
+   "name",
+   "remarks",
+   "active"
+  ],
+  "group": "HRA",
+  "where": null,
+  "order": null
+ },
+ "shift_slot": {
+  "title": "Shifts",
+  "fields": [
+   {
+    "n": "shift_type_id",
+    "t": "ref",
+    "l": "Shift type",
+    "req": true,
+    "ref": "shift_type"
+   },
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Shift",
+    "req": true
+   },
+   {
+    "n": "starts",
+    "t": "text",
+    "l": "Starts (hh:mm)",
+    "req": true
+   },
+   {
+    "n": "ends",
+    "t": "text",
+    "l": "Ends (hh:mm)",
+    "req": true
+   },
+   {
+    "n": "sort_order",
+    "t": "int",
+    "l": "Order"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [
+   "shift_type_id",
+   "name"
+  ],
+  "cols": [
+   "shift_type_id",
+   "name",
+   "starts",
+   "ends",
+   "active"
+  ],
+  "group": "HRA",
+  "where": null,
+  "order": null
+ },
+ "hauling_activity": {
+  "title": "Hauling activities",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Hauling activity",
+    "req": true
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [
+   "name"
+  ],
+  "cols": [
+   "name",
+   "remarks",
+   "active"
+  ],
+  "group": "MPD",
+  "where": null,
+  "order": null
+ },
+ "material": {
+  "title": "Materials",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Material",
+    "req": true
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [
+   "name"
+  ],
+  "cols": [
+   "name",
+   "active"
+  ],
+  "group": "MPD",
+  "where": null,
+  "order": null
+ },
+ "material_type": {
+  "title": "Material types",
+  "fields": [
+   {
+    "n": "material_id",
+    "t": "ref",
+    "l": "Material",
+    "req": true,
+    "ref": "material"
+   },
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Material type",
+    "req": true
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [
+   "material_id",
+   "name"
+  ],
+  "cols": [
+   "material_id",
+   "name",
+   "active"
+  ],
+  "group": "MPD",
+  "where": null,
+  "order": null
+ },
+ "haul_point": {
+  "title": "Sources and destinations",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name",
+    "req": true
+   },
+   {
+    "n": "kind",
+    "t": "sel",
+    "l": "Kind",
+    "req": true,
+    "opts": [
+     "Mining area",
+     "Mine Yard",
+     "Pier Stockyard",
+     "Stock pile",
+     "Dump",
+     "LCT / barge"
+    ]
+   },
+   {
+    "n": "role",
+    "t": "sel",
+    "l": "Used as",
+    "req": true,
+    "opts": [
+     "Source",
+     "Destination",
+     "Source and destination"
+    ],
+    "d": "Source and destination"
+   },
+   {
+    "n": "materials",
+    "t": "text",
+    "l": "Materials received (blank = any)"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [
+   "name"
+  ],
+  "cols": [
+   "name",
+   "kind",
+   "role",
+   "materials",
+   "active"
+  ],
+  "group": "MPD",
+  "where": null,
+  "order": null
+ },
+ "operator_incentive": {
+  "title": "Operator incentives (per hour)",
+  "fields": [
+   {
+    "n": "role",
+    "t": "sel",
+    "l": "Role",
+    "req": true,
+    "opts": [
+     "Loading",
+     "Receiving"
+    ]
+   },
+   {
+    "n": "activity_id",
+    "t": "ref",
+    "l": "Hauling activity",
+    "ref": "hauling_activity"
+   },
+   {
+    "n": "rate_php_hr",
+    "t": "num",
+    "l": "Rate (PHP per hour)",
+    "min": 0
+   },
+   {
+    "n": "effective_from",
+    "t": "date",
+    "l": "Effective from"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "role",
+  "uniq": [],
+  "cols": [
+   "role",
+   "activity_id",
+   "rate_php_hr",
+   "effective_from",
+   "active"
+  ],
+  "group": "HRA",
+  "where": null,
+  "order": null
+ },
+ "bh_shift_log": {
+  "title": "BH shift log",
+  "fields": [
+   {
+    "n": "log_date",
+    "t": "date",
+    "l": "Date",
+    "req": true
+   },
+   {
+    "n": "shift_id",
+    "t": "ref",
+    "l": "Shift",
+    "req": true,
+    "ref": "shift_slot"
+   },
+   {
+    "n": "unit_id",
+    "t": "ref",
+    "l": "BH",
+    "req": true,
+    "ref": "equipment_unit",
+    "where": {
+     "equip_type": [
+      "excavator",
+      "loader"
+     ]
+    }
+   },
+   {
+    "n": "operator_id",
+    "t": "ref",
+    "l": "Operator",
+    "req": true,
+    "ref": "hr_person"
+   },
+   {
+    "n": "role",
+    "t": "sel",
+    "l": "Role",
+    "req": true,
+    "opts": [
+     "Loading",
+     "Receiving"
+    ],
+    "d": "Loading"
+   },
+   {
+    "n": "activity_id",
+    "t": "ref",
+    "l": "Hauling activity",
+    "ref": "hauling_activity"
+   },
+   {
+    "n": "hm_start",
+    "t": "num",
+    "l": "Hour meter start",
+    "min": 0
+   },
+   {
+    "n": "hm_end",
+    "t": "num",
+    "l": "Hour meter end",
+    "min": 0
+   },
+   {
+    "n": "hours",
+    "t": "num",
+    "l": "Hours",
+    "min": 0,
+    "max": 24
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "log_date",
+  "uniq": [
+   "log_date",
+   "shift_id",
+   "unit_id",
+   "operator_id"
+  ],
+  "cols": [
+   "log_date",
+   "shift_id",
+   "unit_id",
+   "operator_id",
+   "role",
+   "activity_id",
+   "hm_start",
+   "hm_end",
+   "hours"
+  ],
+  "group": "EMD",
   "where": null,
   "order": null
  },

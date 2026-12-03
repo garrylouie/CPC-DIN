@@ -3,7 +3,7 @@ import { SCHEMA } from "./schema.js";
 import { S as SC } from "./fields.js";
 import * as DB from "./db.js";
 import { isNum, validDate, validPeriod, today } from "./util.js";
-import { isLate, schemeOn, shiftsOf, canApproveLate } from "./incentive.js";
+import { isLate, shiftTypeOn, canApproveLate } from "./incentive.js";
 import * as Auth from "./auth.js";
 export const isOM = () => ["admin", "om"].includes(Auth.role());
 export const nomDone = (id) => DB.get("nomination", id)?.state === "completed";
@@ -36,13 +36,37 @@ function dup(t, v, self) {
 }
 const sum = (v, ks) => ks.reduce((s, k) => s + (isNum(v[k]) ? +v[k] : 0), 0);
 const CLASSES = ["limonite_wmt", "transition_wmt", "saprolite_wmt", "lowgrade_wmt"];
+const lc = (x) => String(x ?? "").trim().toLowerCase();
+/** truck factor for a ticket: the DT's class, the source's kind (mining area, Mine Yard, Pier Stockyard) and the material */
 const factor = (v) => {
-  const tr = DB.get("equipment_unit", v.truck_id); if (!tr?.model) return null;
-  const rt = DB.get("haul_route", v.haul_route_id);
-  const src = rt?.source_kind || (!empty(v.block_id) ? "Mining area" : null);   // the route's source decides the factor: 18 WMT from a mining area or Mine Yard, 22 from Pier Stockyard
-  const cls = (f) => { const c = f.truck_class.trim().toLowerCase(); return c === tr.model.trim().toLowerCase() || (c === "dt" && tr.equip_type === "dump_truck"); };
-  return DB.live("truck_factor").find((f) => f.active !== false && cls(f) && f.material === v.material && (!src || !f.source || f.source === src)) || null;
+  const tr = DB.get("equipment_unit", v.truck_id); if (!tr) return null;
+  const src = DB.get("haul_point", v.source_id), mat = DB.get("material", v.material_id); if (!src || !mat) return null;
+  const cls = (f) => { const c = lc(f.truck_class); return c === lc(tr.model) || (c === "dt" && tr.equip_type === "dump_truck"); };
+  return DB.live("truck_factor").find((f) => f.active !== false && cls(f) && lc(f.material) === lc(mat.name) && (!f.source || f.source === src.kind)) || null;
 };
+/** the enrolled haul route for the ticket's activity, source, destination and material */
+export const routeFor = (v) => {
+  const act = DB.get("hauling_activity", v.activity_id), src = DB.get("haul_point", v.source_id), dst = DB.get("haul_point", v.dest_id), mat = DB.get("material", v.material_id);
+  if (!act || !src || !dst) return null;
+  return DB.live("haul_route").find((r) => r.active !== false && lc(r.activity) === lc(act.name) && lc(r.source) === lc(src.name) && lc(r.destination) === lc(dst.name) && (!r.material || !mat || lc(r.material) === lc(mat.name))) || null;
+};
+/** fields the app fills in on a form (shown, not typed) */
+export const AUTO = { trip_ticket: ["booklet_id", "shift_type_id", "wmt", "haul_route_id", "late_receipt", "encoded_by"], bh_shift_log: ["hours"] };
+const takes = (p, mat) => { const m = String(p.materials || "").split(",").map(lc).filter(Boolean); return !m.length || !mat || m.includes(lc(mat.name)); };
+/** choices that depend on other fields of the same form */
+export function depFilter(t, f, v) {
+  if (t === "trip_ticket") {
+    const mat = DB.get("material", v.material_id);
+    if (f === "shift_id" && v.shift_type_id) return (r) => r.shift_type_id === v.shift_type_id;
+    if (f === "source_id") return (r) => r.role !== "Destination";
+    if (f === "dest_id") return (r) => r.role !== "Source" && takes(r, mat);
+    if (f === "material_type_id" && v.material_id) return (r) => r.material_id === v.material_id;
+    if (f === "class_id" && (v.material_type_id || mat)) { const ty = DB.get("material_type", v.material_type_id); return (r) => (ty ? lc(r.material) === lc(ty.name) : mat && lc(mat.name) === "waste" ? lc(r.material) === "waste" : lc(r.material) !== "waste"); }
+  }
+  if (t === "bh_shift_log" && f === "shift_id") { const st = shiftTypeOn(v.log_date); if (st) return (r) => r.shift_type_id === st; }
+  return null;
+}
+
 
 /** fill what can be worked out, so the encoder keys less */
 /** litres in a tank at a sounding (or ullage) in cm: calibration table first, else the tank's shape */
@@ -63,19 +87,15 @@ export function derive(t, v) {
   if (t === "craft_rob" && isNum(o.level_cm) && !isNum(o.rob_l)) { const v2 = tankVolume(DB.get("craft_tank", o.tank_id), +o.level_cm); if (isNum(v2)) o.rob_l = Math.round(v2); }
   if (t === "craft_engine_log" && isNum(o.hm_start) && isNum(o.hm_end) && !isNum(o.running_h) && +o.hm_end >= +o.hm_start) o.running_h = Math.round((o.hm_end - o.hm_start) * 100) / 100;
   if (t === "trip_ticket") {
-    if (empty(o.booklet_id) && isNum(o.ticket_no)) { const b = DB.live("ticket_booklet").find((x) => +o.ticket_no >= x.series_from && +o.ticket_no <= x.series_to); if (b) o.booklet_id = b.id; }
-    const rt = DB.get("haul_route", o.haul_route_id);
-    if (rt) {
-      if (rt.material) o.material = rt.material;
-      if (rt.source_kind === "Mining area" && empty(o.block_id)) { const a = DB.live("mining_area").find((m) => m.code === rt.source); if (a) o.block_id = a.id; }
-    }
-    o.late_receipt = isLate(o);
-    const blk = DB.get("mining_area", o.block_id);
-    if (empty(o.ore_class) && o.material === "ore" && blk?.ore_class) o.ore_class = blk.ore_class;
-    const f = factor(o);
-    if (f) { if (empty(o.wmt) && f.wmt != null) o.wmt = f.wmt; if (empty(o.bcm) && f.bcm != null) o.bcm = f.bcm; }
+    if (isNum(o.ticket_no)) { const b = DB.live("ticket_booklet").find((x) => +o.ticket_no >= x.series_from && +o.ticket_no <= x.series_to); o.booklet_id = b ? b.id : o.booklet_id || null; }
+    o.shift_type_id = shiftTypeOn(o.prod_date) || o.shift_type_id || DB.get("shift_slot", o.shift_id)?.shift_type_id || null;
+    o.haul_route_id = routeFor(o)?.id || null;
+    const f = factor(o); o.wmt = f?.wmt ?? null;
     if (o.ticket_state === "loaded" && !empty(o.time_received)) o.ticket_state = "received";
+    o.late_receipt = isLate(o);
+    if (empty(o.encoded_by)) o.encoded_by = Auth.session()?.user?.email || null;
   }
+  if (t === "bh_shift_log" && isNum(o.hm_start) && isNum(o.hm_end) && +o.hm_end >= +o.hm_start) o.hours = Math.round((o.hm_end - o.hm_start) * 100) / 100;
   if (t === "haul_route" && !empty(o.source) && !empty(o.destination)) o.route = `${o.source} \u2192 ${o.destination}` + (o.activity === "Compositing" ? " (compositing)" : "");
   if (t === "haul_route" && isNum(o.distance_km)) o.haul_class = +o.distance_km > 3 ? "Long haul" : "Short haul";   // Long haul > 3 km, Short haul <= 3 km
   if (t === "hauling_incentive") { const r = DB.get("haul_route", o.haul_route_id); if (r?.haul_class) o.haul_class = r.haul_class; }
@@ -112,24 +132,21 @@ export function check(t, v, self) {
     const b = DB.get("ticket_booklet", v.booklet_id);
     if (b && !e.ticket_no && (+v.ticket_no < b.series_from || +v.ticket_no > b.series_to)) e.ticket_no = `Outside booklet ${b.booklet_no} (${b.series_from}–${b.series_to})`;
     const tr = DB.get("equipment_unit", v.truck_id); if (tr && tr.equip_type !== "dump_truck") e.truck_id = "Not a dump truck";
-    const ld = DB.get("equipment_unit", v.loader_id); if (ld && !["excavator", "loader"].includes(ld.equip_type)) e.loader_id = "Not a loader or excavator";
-    const sc = v.prod_date && schemeOn(v.prod_date);
-    if (sc && !e.shift && !shiftsOf(sc).includes(v.shift)) e.shift = `The shift schedule on this date is ${sc}: use ${shiftsOf(sc).join(" or ")}`;
+    for (const k of ["loader_id", "receiver_id"]) { const u = DB.get("equipment_unit", v[k]); if (u && !["excavator", "loader"].includes(u.equip_type)) e[k] = "Not a backhoe / loader"; }
+    const st = shiftTypeOn(v.prod_date), sl = DB.get("shift_slot", v.shift_id);
+    if (st && sl && sl.shift_type_id !== st && !e.shift_id) e.shift_id = `The shift type on this date is ${DB.get("shift_type", st)?.name}: choose one of its shifts`;
+    const mat = DB.get("material", v.material_id), dst = DB.get("haul_point", v.dest_id), src = DB.get("haul_point", v.source_id);
+    if (dst && dst.role === "Source") e.dest_id = "This place is a source only";
+    else if (dst && mat && !takes(dst, mat)) e.dest_id = `${dst.name} does not receive ${mat.name.toLowerCase()}`;
+    if (src && src.role === "Destination") e.source_id = "This place is a destination only";
+    if (src && dst && src.id === dst.id) e.dest_id = "Same as the source";
+    const ty = DB.get("material_type", v.material_type_id); if (ty && mat && ty.material_id !== mat.id) e.material_type_id = `Not a type of ${mat.name.toLowerCase()}`;
+    if (v.time_loaded && v.time_received && String(v.time_received) < String(v.time_loaded)) e.time_received = "Before the time loaded";
     if (!!v.late_ok !== !!self?.late_ok && !canApproveLate()) e.late_ok = "Only the Operations Manager or an admin can approve a late receipt";
-    const rt = DB.get("haul_route", v.haul_route_id);
-    if (rt && rt.source_kind === "Mining area" && !empty(v.block_id)) { const a = DB.get("mining_area", v.block_id); if (a && a.code !== rt.source) e.block_id = `The route starts at ${rt.source}`; }
     if (v.ticket_state === "void") { if (empty(v.void_reason)) e.void_reason = "Say why it was voided"; }
-    else {
-      if (empty(v.haul_route_id)) e.haul_route_id = "Choose the haul route";
-      if (empty(v.driver_id)) e.driver_id = "Choose the driver";
-      if (empty(v.wmt) && !e.wmt) e.wmt = "Enter WMT (or set the truck class and factor)";
-      if (!rt && empty(v.dest_pile_id) && empty(v.dest_dump_id)) e.dest_pile_id = "Give a stock pile or a dump";
-      if (!empty(v.dest_pile_id) && !empty(v.dest_dump_id)) e.dest_dump_id = "Only one destination";
-      if (v.material === "ore" && empty(v.dest_pile_id) && !empty(v.dest_dump_id)) e.dest_dump_id = "Ore goes to a stock pile";
-      if (v.material !== "ore" && !empty(v.dest_pile_id)) e.dest_pile_id = "Only ore goes to a stock pile";
-    }
-    if (v.time_loaded && v.time_received && v.time_received < v.time_loaded) e.time_received = "Received before it was loaded";
+    else if (empty(v.driver_id)) e.driver_id = "Choose the driver";
   }
+  if (t === "bh_shift_log" && isNum(v.hm_start) && isNum(v.hm_end) && +v.hm_end < +v.hm_start) e.hm_end = "Lower than the start reading";
   if (t === "haul_route" && !Object.keys(e).length) {
     const k = (r) => [r.activity, r.source_kind, r.source, r.material, r.dest_kind, r.destination].map((x) => String(x ?? "").trim().toLowerCase()).join("|");
     if (DB.live(t).some((r) => r.id !== self?.id && k(r) === k(v))) e.destination = "This route already exists";

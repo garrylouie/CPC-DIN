@@ -3,7 +3,7 @@ import { S as SC, linkValues } from "./fields.js";
 import * as DB from "./db.js";
 import { h, sheet, toast, btn } from "./ui.js";
 import { cap, isNum } from "./util.js";
-import { derive, check, labelOf } from "./rules.js";
+import { derive, check, labelOf, depFilter, AUTO } from "./rules.js";
 import * as Auth from "./auth.js";
 
 export function refRows(f, current) {
@@ -30,6 +30,8 @@ function control(f, val) {
     const opts = f.t === "sel" ? f.opts.map((o) => [o, cap(o)]) : refRows(f, val).map((r) => [r.id, labelOf(f.ref, r)]);
     el = h("select", {}, h("option", { value: "" }, f.req && f.t === "sel" ? "Choose…" : "—"), opts.map(([v, l]) => h("option", { value: v, selected: v === val }, l)));
     get = () => el.value || null;
+    if (f.t === "ref") el.refresh = (pred) => { const cur = el.value, rows = refRows({ ...f, filter: pred }, null), ok = rows.some((r) => r.id === cur);
+      el.replaceChildren(h("option", { value: "" }, "—"), ...rows.map((r) => h("option", { value: r.id, selected: r.id === cur }, labelOf(f.ref, r)))); if (!ok) el.value = ""; };
   } else {
     const type = f.t === "date" ? "date" : f.t === "ts" ? "datetime-local" : f.t === "num" || f.t === "int" ? "number" : "text";
     el = h("input", { type, value: val ?? "", step: f.t === "int" ? "1" : f.t === "num" ? "any" : null, inputmode: f.t === "num" ? "decimal" : f.t === "int" ? "numeric" : null, min: f.min, max: f.max, autocomplete: "off" });
@@ -47,11 +49,15 @@ export function formSheet(t, row, opts = {}) {
     return wrap[f.n] = h("label", { class: "fld" + (f.t === "bool" ? " chk" : "") }, h("span", {}, f.l, f.req ? h("b", { class: "req" }, " *") : "", f.lock ? h("small", { class: "muted", title: "Locked once saved" }, " 🔒") : ""), c.el, m);
   }));
   const collect = () => { const v = { ...base }; for (const [k, c] of Object.entries(cs)) v[k] = c.get(); return v; };
-  const fill = () => {                      // work out what can be worked out, never over a typed value
+  const auto = AUTO[t] || [];
+  for (const k of auto) if (cs[k]) { cs[k].el.disabled = true; cs[k].el.title = "Filled in by the app"; }
+  const deps = () => { const v = collect(); for (const [k, c] of Object.entries(cs)) { if (!c.el.refresh) continue; const p = depFilter(t, k, v), q = opts.refFilter?.[k]; if (p || q) c.el.refresh((r) => (!p || p(r)) && (!q || q(r))); } };
+  const fill = () => {                      // work out what can be worked out, never over a typed value; app-filled fields always follow the others
+    deps();
     const d = derive(t, collect());
-    for (const [k, c] of Object.entries(cs)) if ((c.get() == null || c.get() === "") && d[k] != null && d[k] !== "") c.set(d[k]);
+    for (const [k, c] of Object.entries(cs)) if (auto.includes(k) ? (d[k] ?? null) !== (c.get() ?? null) : (c.get() == null || c.get() === "") && d[k] != null && d[k] !== "") { if (c.el.refresh && d[k]) c.el.refresh(null); c.set(d[k]); }
   };
-  body.addEventListener("change", fill);
+  body.addEventListener("change", fill); setTimeout(fill, 0);
   const go = async (close, again) => {
     const v = derive(t, collect()), e = check(t, v, row);
     for (const k of Object.keys(msgs)) { msgs[k].textContent = e[k] || ""; wrap[k].classList.toggle("bad", !!e[k]); }

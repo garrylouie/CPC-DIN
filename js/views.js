@@ -11,11 +11,10 @@ import { importSheet } from "./imp.js";
 import { labelOf, nomDone } from "./rules.js";
 import { today, n0, cap, MONTHS } from "./util.js";
 import { VERSION } from "./config.js";
-import { summary, canSeeRates, lateList } from "./incentive.js";
+import { summary, canSeeRates, lateList, shiftTypeOn, ticketIncentives } from "./incentive.js";
 import { n2 } from "./util.js";
 import { ongoing, completed } from "./laytime.js";
 import { craftsView } from "./crafts.js";
-import { ticketSummary } from "./ticketsum.js";
 import { dailyLaytime, completedList, completeDialog } from "./laytimeui.js";
 
 const pref = (k, d) => localStorage.getItem("cpcdin_" + k) || d, setPref = (k, v) => localStorage.setItem("cpcdin_" + k, v);
@@ -30,35 +29,50 @@ export function home(root, go) {
 }
 
 function ticketEntry(root) {
-  const date = h("input", { type: "date", value: pref("date", today()), onchange: () => { setPref("date", date.value); redraw(); } });
-  const shift = h("select", { onchange: () => { setPref("shift", shift.value); redraw(); } }, ["day", "night", "long"].map((s) => h("option", { value: s, selected: s === pref("shift", "day") }, cap(s) + " shift")));
+  const date = h("input", { type: "date", value: pref("date", today()), onchange: () => { setPref("date", date.value); fillShifts(); redraw(); } });
+  const shift = h("select", { onchange: () => { setPref("shift_id", shift.value); redraw(); } });
+  const fillShifts = () => { const st = shiftTypeOn(date.value), cur = pref("shift_id", ""), xs = DB.live("shift_slot").filter((s) => s.active !== false && (!st || s.shift_type_id === st))
+      .sort((a, b) => String(a.shift_type_id).localeCompare(String(b.shift_type_id)) || (a.sort_order ?? 9) - (b.sort_order ?? 9));
+    shift.replaceChildren(h("option", { value: "" }, "All shifts"), ...xs.map((s) => h("option", { value: s.id, selected: s.id === cur }, `${s.name}${st ? "" : " (" + (DB.get("shift_type", s.shift_type_id)?.name || "") + ")"}`)));
+    if (cur && !xs.some((s) => s.id === cur)) shift.value = ""; };
+  fillShifts();
   const sum = h("div", { class: "sumline" }), box = h("div", {});
-  const rows = () => DB.live("trip_ticket").filter((r) => r.prod_date === date.value && r.shift === shift.value);
+  const rows = () => DB.live("trip_ticket").filter((r) => r.prod_date === date.value && (!shift.value || r.shift_id === shift.value));
   const gaps = (rs) => {   // missing numbers inside each booklet's run for the shift
     const by = {}; rs.forEach((r) => (by[r.booklet_id || "-"] ||= []).push(r.ticket_no));
     return Object.values(by).flatMap((ns) => { ns.sort((a, b) => a - b); const o = []; for (let i = ns[0]; i <= ns.at(-1); i++) if (!ns.includes(i)) o.push(i); return o; });
   };
   const last = () => DB.live("trip_ticket").sort((a, b) => b.ticket_no - a.ticket_no)[0];
-  const defaults = () => ({ prod_date: date.value, shift: shift.value, ticket_no: (last()?.ticket_no || 0) + 1, material: pref("material", "ore"), block_id: pref("block", "") || null });
+  const defaults = () => ({ prod_date: date.value, shift_id: shift.value || null, ticket_no: (last()?.ticket_no || 0) + 1 });
+  const money = canSeeRates(), inc = new Map(), ic = (r, k) => { if (!inc.has(r.id)) inc.set(r.id, ticketIncentives(r)); const x = inc.get(r.id)[k]; return x == null ? "" : n2(x); };
   const redraw = () => {
+    inc.clear();
     const rs = rows(), live = rs.filter((r) => r.ticket_state !== "void"), g = gaps(rs);
     sum.replaceChildren(h("b", {}, `${live.length} ticket(s)`), ` · ${n0(live.reduce((s, r) => s + (+r.wmt || 0), 0))} WMT`, rs.length - live.length ? ` · ${rs.length - live.length} void` : "",
+      !shiftTypeOn(date.value) ? h("span", { class: "badtxt" }, " · no shift type recorded for this date (HRA → Daily shift scheme)") : "",
       g.length ? h("span", { class: "badtxt" }, ` · missing no. ${g.slice(0, 12).join(", ")}${g.length > 12 ? "…" : ""}`) : "");
-    box.replaceChildren(listView("trip_ticket", { rows, sort: (a, b) => a.ticket_no - b.ticket_no, defaults, next: true, imp: { skip: [], rows: [], note: "Ticket numbers must be unique. Truck and loader are matched by unit number." },
-      form: { keep: ["prod_date", "shift", "haul_route_id", "driver_id", "material", "block_id", "dest_pile_id", "dest_dump_id", "loader_id"], afterNext: (cs) => { cs.ticket_no.set((last()?.ticket_no || 0) + 1); setPref("material", cs.material.get() || "ore"); setPref("block", cs.block_id.get() || ""); } },
+    box.replaceChildren(listView("trip_ticket", { rows, sort: (a, b) => a.ticket_no - b.ticket_no, defaults, next: true, imp: { skip: ["booklet_id", "shift_type_id", "wmt", "haul_route_id", "late_receipt", "encoded_by"], rows: [], note: "Ticket numbers must be unique. DT and BH are matched by unit number; source and destination by name. TF, haul route and shift type are filled in by the app." },
+      virtual: money ? [{ l: "Hauling inc. (PHP)", get: (r) => ic(r, "haul") }, { l: "Loading inc. (PHP)", get: (r) => ic(r, "load") }, { l: "Receiving inc. (PHP)", get: (r) => ic(r, "recv") }] : [],
+      form: { keep: ["prod_date", "shift_id", "activity_id", "material_id", "source_id", "dest_id", "truck_id", "driver_id", "loader_id", "loader_op_id", "receiver_id", "receiver_op_id", "material_type_id", "class_id"],
+        afterNext: (cs) => { cs.ticket_no.set((last()?.ticket_no || 0) + 1); } },
       onDraw: () => {} }));
   };
-  root.append(card("Trip tickets", h("div", { class: "bar" }, date, shift, btn("Booklets", () => bookletSheet()), btn("Late receipts", () => lateSheet())), sum, box)); redraw();
+  root.append(card("Trip tickets", h("div", { class: "bar" }, date, shift, btn("Booklets", () => bookletSheet()), btn("BH shift log", () => bhLogSheet(date.value)), btn("Late receipts", () => lateSheet())), sum, box)); redraw();
   DB.subscribe((t) => { if (root.isConnected && t === "trip_ticket") redraw(); });
+}
+/** BH shift log: the loading and receiving operators' hour meters per shift (EMD); their hours give the per-hour incentive */
+function bhLogSheet(d) {
+  sheet("BH shift log", listView("bh_shift_log", { rows: () => DB.live("bh_shift_log").filter((r) => !d || r.log_date === d), sort: (a, b) => String(a.log_date).localeCompare(String(b.log_date)),
+    defaults: () => ({ log_date: d, role: "Loading" }), next: true, form: { keep: ["log_date", "shift_id", "role", "activity_id"] }, imp: { note: "One row per BH, operator and shift." } }), [{ label: "Close", onclick: (cl) => cl() }]);
 }
 function bookletSheet() { const c = sheet("Ticket booklets", listView("ticket_booklet", { imp: { note: "One row per booklet: first and last ticket number." } }), [{ label: "Close", onclick: (cl) => cl() }]); }
 
 /** Material Movement: trip tickets, their summary and the monthly production */
 export function production(root) {
-  const mods = [["entry", "Trip tickets"], ["sum", "Ticket summary"], ["monthly", "Monthly production"]], tabs = h("div", { class: "tabs" }), body = h("div", {});
+  const mods = [["entry", "Trip tickets"], ["monthly", "Monthly production"]], tabs = h("div", { class: "tabs" }), body = h("div", {});
   const draw = () => { const m = pref("mm_mod", "entry"), pane = h("div", {});
     tabs.replaceChildren(...mods.map(([k, l]) => h("button", { class: k === m ? "on" : "", onclick: () => { setPref("mm_mod", k); draw(); } }, l)));
-    body.replaceChildren(pane); ({ entry: ticketEntry, sum: ticketSummary, monthly: monthlyProduction })[m](pane); };
+    body.replaceChildren(pane); ({ entry: ticketEntry, monthly: monthlyProduction }[m] || ticketEntry)(pane); };
   root.append(tabs, body); draw();
 }
 function monthlyProduction(root) {
@@ -85,7 +99,7 @@ const removedDef = (t) => DB.live("field_def").find((d) => d.tbl === t && d.key 
 const isRemoved = (t) => !!removedDef(t);
 const isPurged = (t) => /\bpurged\b/.test(removedDef(t)?.flags || "");   // permanently deleted: no restore, never shown again
 const isSpare = (n) => /^user_table_/.test(n);
-const inGroup = (g) => Object.keys(SCHEMA).filter((n) => SC(n).group === g && !OFF.has(n) && !isRemoved(n) && (n !== "hauling_incentive" || canSeeRates()));
+const inGroup = (g) => Object.keys(SCHEMA).filter((n) => SC(n).group === g && !OFF.has(n) && !isRemoved(n) && (!["hauling_incentive", "operator_incentive"].includes(n) || canSeeRates()));
 const isAdmin = () => Auth.role() === "admin";
 /** admin: add a table (claims a free slot) or rename / move an existing one */
 function tableSheet(t, g, redraw) {
@@ -167,7 +181,7 @@ function driverSummary() {
           h("td", {}, n2(r.amount) + (r.norate ? ` (${r.norate} trip${r.norate > 1 ? "s" : ""} without rate)` : ""))))),
         h("tfoot", {}, h("tr", {}, h("th", {}, "Total"), h("th", {}, String(tot.long)), h("th", {}, String(tot.short)), h("th", {}, String(tot.long + tot.short)), h("th", {}, n2(tot.amount)))))) : h("p", { class: "muted" }, "No counted trips in this period."),
       issues.length ? h("div", {}, h("h4", {}, `Not counted (${issues.length})`), h("div", { class: "tbl" }, h("table", {}, h("thead", {}, h("tr", {}, ["Ticket", "Date", "Shift", "Driver", "Reason"].map((x) => h("th", {}, x)))),
-        h("tbody", {}, issues.map(({ t, why }) => h("tr", {}, h("td", {}, String(t.ticket_no)), h("td", {}, t.prod_date), h("td", {}, cap(t.shift)), h("td", {}, t.driver_id ? name(t.driver_id) : "–"), h("td", {}, why))))))) : "");
+        h("tbody", {}, issues.map(({ t, why }) => h("tr", {}, h("td", {}, String(t.ticket_no)), h("td", {}, t.prod_date), h("td", {}, DB.get("shift_slot", t.shift_id)?.name || "–"), h("td", {}, t.driver_id ? name(t.driver_id) : "–"), h("td", {}, why))))))) : "");
   };
   from.onchange = to.onchange = draw;
   sheet("Hauling incentive by driver", h("div", {}, h("div", { class: "bar" }, cut, "From", from, "To", to), h("p", { class: "muted" }, "Per received trip, by the route's class and the rate in force on the shift date. Night shift trips after midnight count on the shift date."), out), [{ label: "Close", onclick: (c) => c() }]);
@@ -179,7 +193,7 @@ function nextShiftDay() {
   const last = DB.live("shift_day").sort((a, b) => b.shift_date.localeCompare(a.shift_date))[0];
   if (!last) return { shift_date: today(), reason: "Normal" };
   const d = new Date(last.shift_date + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + 1);
-  return { shift_date: d.toISOString().slice(0, 10), scheme: last.scheme, reason: last.reason || "Normal" };
+  return { shift_date: d.toISOString().slice(0, 10), shift_type_id: last.shift_type_id, reason: last.reason || "Normal" };
 }
 
 /** received tickets checked against the Daily shift scheme: after the shift end, or a day with no scheme recorded. Tap a ticket to approve (OM or admin). */
@@ -189,13 +203,13 @@ function lateSheet() {
   const draw = () => {
     const xs = lateList(from.value, to.value);
     out.replaceChildren(xs.length ? h("div", { class: "tbl" }, h("table", {}, h("thead", {}, h("tr", {}, ["Ticket", "Date", "Shift", "Driver", "Received", "Deadline", "Status"].map((x) => h("th", {}, x)))),
-      h("tbody", {}, xs.map(({ t, end, scheme }) => h("tr", { onclick: () => formSheet("trip_ticket", t, { onSaved: draw }) }, h("td", {}, String(t.ticket_no)), h("td", {}, t.prod_date), h("td", {}, cap(t.shift)),
+      h("tbody", {}, xs.map(({ t, end, scheme }) => h("tr", { onclick: () => formSheet("trip_ticket", t, { onSaved: draw }) }, h("td", {}, String(t.ticket_no)), h("td", {}, t.prod_date), h("td", {}, DB.get("shift_slot", t.shift_id)?.name || "–"),
         h("td", {}, name(t.driver_id)), h("td", {}, String(t.time_received || "–").replace("T", " ").slice(0, 16)), h("td", {}, end ? end.replace("T", " ") : "–"),
         h("td", { class: !scheme || !end || !t.late_ok ? "badtxt" : "" }, !scheme ? "No shift scheme for this day" : !end ? `Shift not in ${scheme}` : !t.time_received ? "No received time" : t.late_ok ? "Late, approved" : "Late, waiting for OM approval"))))))
       : h("p", { class: "muted" }, "No late or unchecked receipts in this period."));
   };
   from.onchange = to.onchange = draw;
-  sheet("Late receipts", h("div", {}, h("div", { class: "bar" }, "From", from, "To", to), h("p", { class: "muted" }, "Checked against Master data → MPD → Daily shift scheme. Night shift trips after midnight count on the shift date."), out), [{ label: "Close", onclick: (c) => c() }]);
+  sheet("Late receipts", h("div", {}, h("div", { class: "bar" }, "From", from, "To", to), h("p", { class: "muted" }, "Checked against Master data → HRA → Daily shift scheme and the shift's end time. Night shift trips after midnight count on the shift date."), out), [{ label: "Close", onclick: (c) => c() }]);
   draw();
 }
 
