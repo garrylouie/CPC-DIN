@@ -1249,29 +1249,31 @@ export const SCHEMA = {
   "order": null
  },
  "draft_survey_report": {
-  "title": "Draft survey report",
+  "title": "Draft survey reports",
   "fields": [
    {
     "n": "nomination_id",
     "t": "ref",
     "l": "Nomination",
-    "ref": "nomination"
+    "ref": "nomination",
+    "req": true
    },
    {
     "n": "report_no",
     "t": "int",
-    "l": "Report no",
+    "l": "Report no.",
     "req": true
    },
    {
     "n": "survey_as_of",
     "t": "ts",
-    "l": "Survey as of"
+    "l": "Survey as of",
+    "req": true
    },
    {
     "n": "loaded_today_wmt",
     "t": "num",
-    "l": "Loaded today wmt"
+    "l": "Loaded today (WMT)"
    },
    {
     "n": "truckloads_today",
@@ -1291,48 +1293,51 @@ export const SCHEMA = {
    {
     "n": "etc_remarks",
     "t": "text",
-    "l": "Etc remarks"
+    "l": "ETC / remarks"
    }
   ],
   "label": "report_no",
   "uniq": [],
   "cols": [
-   "nomination_id",
    "report_no",
    "survey_as_of",
    "loaded_today_wmt",
    "truckloads_today",
-   "weather"
+   "weather",
+   "sea_condition"
   ],
   "group": "SMD",
   "where": null,
   "order": null
  },
  "lct_trip": {
-  "title": "Lct trip",
+  "title": "LCT trips",
   "fields": [
    {
     "n": "nomination_id",
     "t": "ref",
     "l": "Nomination",
-    "ref": "nomination"
+    "ref": "nomination",
+    "req": true
    },
    {
     "n": "trip_ticket_no",
     "t": "text",
-    "l": "Trip ticket no",
+    "l": "LCT trip ticket no.",
     "req": true
    },
    {
     "n": "trip_date",
     "t": "date",
-    "l": "Trip date"
+    "l": "Trip date",
+    "req": true
    },
    {
     "n": "craft_id",
     "t": "ref",
     "l": "Craft",
-    "ref": "craft"
+    "ref": "craft",
+    "req": true
    },
    {
     "n": "tug_id",
@@ -1359,7 +1364,7 @@ export const SCHEMA = {
    {
     "n": "tx_operator",
     "t": "text",
-    "l": "Tx operator"
+    "l": "TX operator"
    },
    {
     "n": "equipment_id",
@@ -1370,7 +1375,7 @@ export const SCHEMA = {
    {
     "n": "arrival_causeway",
     "t": "ts",
-    "l": "Arrival causeway"
+    "l": "Arrival at causeway"
    },
    {
     "n": "loading_start",
@@ -1385,17 +1390,22 @@ export const SCHEMA = {
    {
     "n": "departure_causeway",
     "t": "ts",
-    "l": "Departure causeway"
+    "l": "Departure from causeway"
    },
    {
     "n": "alongside_mv",
     "t": "ts",
-    "l": "Alongside mv"
+    "l": "Alongside MV"
    },
    {
     "n": "unloading_start",
     "t": "ts",
     "l": "Unloading start"
+   },
+   {
+    "n": "unloading_end",
+    "t": "ts",
+    "l": "Unloading end"
    },
    {
     "n": "cast_off",
@@ -1410,12 +1420,12 @@ export const SCHEMA = {
    {
     "n": "tl_cpc",
     "t": "int",
-    "l": "Tl cpc"
+    "l": "Truckloads (CPC)"
    },
    {
     "n": "tl_mmo",
     "t": "int",
-    "l": "Tl mmo"
+    "l": "Truckloads (MMO)"
    },
    {
     "n": "assigned_to",
@@ -1426,22 +1436,21 @@ export const SCHEMA = {
     "n": "field_notes",
     "t": "text",
     "l": "Field notes"
-   },
-   {
-    "n": "unloading_end",
-    "t": "ts",
-    "l": "Unloading end"
    }
   ],
   "label": "trip_ticket_no",
   "uniq": [],
   "cols": [
-   "nomination_id",
    "trip_ticket_no",
-   "trip_date",
    "craft_id",
    "tug_id",
-   "ore_type"
+   "loading_point_id",
+   "loading_start",
+   "loading_end",
+   "alongside_mv",
+   "cast_off",
+   "tl_cpc",
+   "tl_mmo"
   ],
   "group": "SMD",
   "where": null,
@@ -1649,7 +1658,7 @@ export const SCHEMA = {
   "order": null
  },
  "sof_event": {
-  "title": "Sof event",
+  "title": "SOF events",
   "fields": [
    {
     "n": "nomination_id",
@@ -1661,17 +1670,19 @@ export const SCHEMA = {
    {
     "n": "event_time",
     "t": "ts",
-    "l": "Event time"
+    "l": "Event time",
+    "req": true
    },
    {
     "n": "description",
     "t": "text",
-    "l": "Description"
+    "l": "Description",
+    "req": true
    },
    {
     "n": "category_id",
     "t": "ref",
-    "l": "Category",
+    "l": "Activity category",
     "ref": "activity_category"
    },
    {
@@ -1682,7 +1693,7 @@ export const SCHEMA = {
    {
     "n": "factor_change_reason",
     "t": "text",
-    "l": "Factor change reason"
+    "l": "Reason factor changed"
    },
    {
     "n": "milestone",
@@ -1702,7 +1713,7 @@ export const SCHEMA = {
    {
     "n": "cranes_down_ids",
     "t": "text",
-    "l": "Cranes downs"
+    "l": "Cranes down (IDs)"
    },
    {
     "n": "gangs",
@@ -1712,7 +1723,7 @@ export const SCHEMA = {
    {
     "n": "lct_trip_id",
     "t": "ref",
-    "l": "Lct trip",
+    "l": "LCT trip",
     "ref": "lct_trip"
    },
    {
@@ -1721,15 +1732,15 @@ export const SCHEMA = {
     "l": "Late entry reason"
    }
   ],
-  "label": "nomination_id",
+  "label": "event_time",
   "uniq": [],
   "cols": [
-   "nomination_id",
    "event_time",
+   "description",
    "category_id",
    "factor",
-   "factor_change_reason",
-   "milestone"
+   "milestone",
+   "lct_trip_id"
   ],
   "group": "SMD",
   "where": null,

@@ -6,7 +6,7 @@ import * as V from "./views.js";
 import { h, card, btn, toast, confirmBox } from "./ui.js";
 import { VERSION } from "./config.js";
 
-const ROUTES = { home: ["Home", V.home], tickets: ["Tickets", V.tickets], production: ["Production", V.production], master: ["Master data", V.master], more: ["More", V.more] };
+const ROUTES = { home: ["Home", V.home], tickets: ["Tickets", V.tickets], smd: ["SMD", V.smd], production: ["Production", V.production], master: ["Master data", V.master], more: ["More", V.more] };
 const app = document.body;
 const screen = (...k) => { app.replaceChildren(...k); };
 

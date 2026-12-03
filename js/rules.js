@@ -61,6 +61,8 @@ export function derive(t, v) {
   if (t === "haul_route" && !empty(o.source) && !empty(o.destination)) o.route = `${o.source} \u2192 ${o.destination}` + (o.activity === "Compositing" ? " (compositing)" : "");
   if (t === "haul_route" && isNum(o.distance_km)) o.haul_class = +o.distance_km > 3 ? "Long haul" : "Short haul";   // Long haul > 3 km, Short haul <= 3 km
   if (t === "hauling_incentive") { const r = DB.get("haul_route", o.haul_route_id); if (r?.haul_class) o.haul_class = r.haul_class; }
+  if (t === "sof_event" && !isNum(o.factor)) { const c = DB.get("activity_category", o.category_id); if (c && c.default_factor != null) o.factor = c.default_factor; }
+  if (t === "lct_trip" && empty(o.trip_date) && o.loading_start) o.trip_date = String(o.loading_start).slice(0, 10);
   if (t === "mpd_production" && CLASSES.some((k) => isNum(o[k])) && empty(o.ore_wmt)) o.ore_wmt = sum(o, CLASSES);
   return o;
 }
@@ -105,6 +107,20 @@ export function check(t, v, self) {
   }
   if (t === "hauling_incentive") {
     const r = DB.get("haul_route", v.haul_route_id); if (r?.haul_class && v.haul_class && r.haul_class !== v.haul_class) e.haul_route_id = `That route is ${r.haul_class}`;
+  }
+  if (t === "sof_event") {
+    const c = DB.get("activity_category", v.category_id);
+    if (c && isNum(v.factor) && c.default_factor != null && +v.factor !== +c.default_factor && empty(v.factor_change_reason)) e.factor_change_reason = `Say why the factor is not ${c.default_factor}`;
+    if (!e.event_time && v.event_time && String(v.event_time).slice(0, 10) > today()) e.event_time = "Time is in the future";
+  }
+  if (t === "lct_trip") {
+    const seq = ["arrival_causeway", "loading_start", "loading_end", "departure_causeway", "alongside_mv", "unloading_start", "unloading_end", "cast_off", "return_arrival"];
+    let prev = null;
+    for (const k of seq) { if (empty(v[k])) continue; if (prev && String(v[k]) < String(v[prev])) { e[k] = `Before ${SCHEMA[t].fields.find((f) => f.n === prev)?.l || prev}`; break; } prev = k; }
+    if (!empty(v.trip_ticket_no) && DB.live(t).some((r) => r.id !== self?.id && r.nomination_id === v.nomination_id && String(r.trip_ticket_no).trim() === String(v.trip_ticket_no).trim())) e.trip_ticket_no = "Already used for this shipment";
+  }
+  if (t === "draft_survey_report") {
+    if (isNum(v.report_no) && DB.live(t).some((r) => r.id !== self?.id && r.nomination_id === v.nomination_id && +r.report_no === +v.report_no)) e.report_no = "Report number already used for this shipment";
   }
   if (t === "mpd_production") {
     if (!e.period && !validPeriod(v.period)) e.period = "Use YYYY-MM, for example 2026-03";
