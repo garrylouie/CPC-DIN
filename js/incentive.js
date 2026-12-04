@@ -1,4 +1,4 @@
-// Incentives: drivers per trip (by haul route), loading and receiving operators per hour (BH shift log × rate, shared over their tickets).
+// Incentives: drivers per trip (by haul route), loading and receiving operators per hour (EUR hour-meter hours × rate, shared over their tickets).
 // Rates are visible to admin, HRA Head, OM and RMM only (also enforced on the server). Amounts are worked out on screen, never stored on a ticket.
 import * as DB from "./db.js";
 import * as Auth from "./auth.js";
@@ -37,16 +37,17 @@ export function opRate(role, activityId, date) {
   return latest(all.filter((r) => r.activity_id === activityId), date) || latest(all.filter((r) => !r.activity_id), date);
 }
 const counts = (t) => t && t.ticket_state === "received" && (!isLate(t) || t.late_ok);
+/** a BH's hour-meter hours in a shift, from the EUR (SMR end − start of its entries) */
+export const bhHours = (d, shiftId, unitId) => DB.live("eur").filter((r) => r.eur_date === d && r.shift_id === shiftId && r.unit_id === unitId).reduce((s, r) => s + (+r.smr_total || 0), 0);
 /** one ticket's incentives: { haul, load, recv } in PHP (null where it cannot be worked out) */
 export function ticketIncentives(t) {
   const out = { haul: null, load: null, recv: null }; if (!counts(t)) return out;
   const route = DB.get("haul_route", t.haul_route_id), r = route && rateFor(route, t.prod_date); if (r) out.haul = +r.rate_php;
   for (const [k, role, bh, op] of [["load", "Loading", "loader_id", "loader_op_id"], ["recv", "Receiving", "receiver_id", "receiver_op_id"]]) {
     if (!t[bh] || !t[op]) continue;
-    const log = DB.live("bh_shift_log").find((l) => l.log_date === t.prod_date && l.shift_id === t.shift_id && l.unit_id === t[bh] && l.operator_id === t[op] && l.role === role);
-    const rate = log && opRate(role, log.activity_id || t.activity_id, t.prod_date); if (!log || !rate || !+log.hours) continue;
-    const n = DB.live("trip_ticket").filter((x) => counts(x) && x.prod_date === t.prod_date && x.shift_id === t.shift_id && x[bh] === t[bh] && x[op] === t[op]).length;
-    out[k] = n ? (+log.hours * +rate.rate_php_hr) / n : null;
+    const hrs = bhHours(t.prod_date, t.shift_id, t[bh]), rate = opRate(role, t.activity_id, t.prod_date); if (!rate || !hrs) continue;
+    const n = DB.live("trip_ticket").filter((x) => counts(x) && x.prod_date === t.prod_date && x.shift_id === t.shift_id && x[bh] === t[bh]).length;
+    out[k] = n ? (hrs * +rate.rate_php_hr) / n : null;
   }
   return out;
 }

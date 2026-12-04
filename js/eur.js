@@ -1,4 +1,4 @@
-// Equipment page: Dashboard (availability and utilization KPIs), EUR (equipment utilization report, with the gaps still to record) and the BH shift log.
+// Equipment page: Dashboard (availability and utilization KPIs) and EUR (equipment utilization report, with the gaps still to record).
 import * as DB from "./db.js";
 import { h, card, btn } from "./ui.js";
 import { listView } from "./list.js";
@@ -17,7 +17,7 @@ const pct = (a, b) => (b > 0 ? (a / b) * 100 : NaN), p0 = (x) => (isFinite(x) ? 
 /** time not covered inside each shift a unit worked, and meter readings that jump between entries. */
 export function gaps() {
   const out = [], by = {};
-  for (const r of DB.live("eur")) { const s = span(r); if (s && r.unit_id) (by[r.unit_id] ||= []).push({ r, s: s[0], e: s[1] }); }
+  for (const r of DB.live("eur")) { if (r.source) continue; const s = span(r); if (s && r.unit_id) (by[r.unit_id] ||= []).push({ r, s: s[0], e: s[1] }); }
   for (const [uid, L] of Object.entries(by)) {
     L.sort((a, b) => a.s - b.s);
     const before = (t) => [...L].reverse().find((x) => x.e <= t), after = (t) => L.find((x) => x.s >= t), segs = [];
@@ -63,7 +63,7 @@ function eurTab(root) {
     box.replaceChildren(listView("eur", { rows: () => DB.live("eur").filter((r) => !d || r.eur_date === d),
       sort: (a, b) => String(a.eur_date).localeCompare(String(b.eur_date)) || String(unit(a.unit_id)?.unit_no).localeCompare(String(unit(b.unit_id)?.unit_no)) || (span(a)?.[0] || 0) - (span(b)?.[0] || 0),
       defaults: () => ({ eur_date: d || today() }), next: true, colFilter: true, form: { keep: ["eur_date", "shift_id", "unit_id", "location"] },
-      imp: { skip: ["smr_total", "actual_hours"], note: "One row per unit and activity period. Times as hh:mm; a night shift's hours after midnight stay on the shift's date." } }));
+      imp: { note: "One row per unit and activity period. Times as hh:mm; a night shift's hours after midnight stay on the shift's date." } }));
   };
   root.append(card("Equipment utilization report (EUR)", h("div", { class: "bar" }, h("label", { class: "row" }, "Date ", date), btn("All dates", () => { date.value = ""; setPref("eur_date", ""); draw(); })),
     h("p", { class: "muted small" }, "Record every period of each shift with its activity. Times and SMR / OMR readings must follow on: no going back, no overlaps. Time left out of a shift, or a meter that moved between entries, shows under Gaps to record."), gapBox, box));
@@ -77,7 +77,7 @@ function agg(rows) {
   const z = () => ({ T: 0, Operating: 0, Standby: 0, Delay: 0, Down: 0, smr: 0, km: 0, opMeter: 0, days: new Set(), units: new Set() });
   const all = z(), byUnit = {}, byType = {}, byDay = {}, byAct = {};
   for (const r of rows) {
-    const hrs = +r.actual_hours || 0, c = catOf(r), u = unit(r.unit_id), ty = u?.equip_type || "other", odo = ODO.has(ty);
+    const c = catOf(r), u = unit(r.unit_id), ty = u?.equip_type || "other", odo = ODO.has(ty), hrs = isNum(r.actual_hours) && +r.actual_hours > 0 ? +r.actual_hours : !odo && isNum(r.smr_total) ? +r.smr_total : 0;
     for (const o of [all, byUnit[r.unit_id] ||= z(), byType[ty] ||= z(), byDay[r.eur_date] ||= z()]) {
       o.T += hrs; o[c] += hrs; o.days.add(r.eur_date); o.units.add(r.unit_id);
       if (isNum(r.smr_total)) { if (odo) o.km += +r.smr_total; else { o.smr += +r.smr_total; if (c === "Operating") o.opMeter += hrs; } }
@@ -89,7 +89,8 @@ function agg(rows) {
 const MA = (o) => pct(o.T - o.Down, o.T), UA = (o) => pct(o.Operating, o.T - o.Down), EU = (o) => pct(o.Operating, o.T);
 
 function dashboard(root) {
-  const t = today(), from = h("input", { type: "date", value: pref("eurd_from", addDays(t, -29)) }), to = h("input", { type: "date", value: pref("eurd_to", t) });
+  const last = DB.live("eur").reduce((m, r) => (r.eur_date > m ? r.eur_date : m), "") || today(), t = last < today() ? last : today();
+  const from = h("input", { type: "date", value: pref("eurd_from", addDays(t, -29)) }), to = h("input", { type: "date", value: pref("eurd_to", t) });
   const types = () => [...new Set(DB.live("eur").map((r) => unit(r.unit_id)?.equip_type).filter(Boolean))].sort();
   const ty = h("select", {}), body = h("div", {});
   const fillTy = () => { const v = pref("eurd_type", ""); ty.replaceChildren(h("option", { value: "" }, "All types"), ...types().map((x) => h("option", { value: x, selected: x === v }, cap(x)))); };
@@ -132,7 +133,7 @@ function dashboard(root) {
         h("tbody", {}, Object.entries(byAct).sort((a, b) => b[1].hrs - a[1].hrs).map(([id, a]) => { const ac = DB.get("eur_activity", id);
           return h("tr", {}, h("td", {}, ac?.name || "?"), h("td", {}, ac?.category || ""), h("td", { class: "r" }, n2(a.hrs)), h("td", { class: "r" }, p0(pct(a.hrs, all.T))), h("td", { class: "r" }, a.units.size)); }))))),
       section("Gaps to record", "Time left out of a shift, or meter readings that do not follow on", null, gapTable(G)),
-      h("p", { class: "muted small" }, "Mechanical availability = (recorded − down) ÷ recorded. Use of availability = operating ÷ (recorded − down). Effective utilization = operating ÷ recorded. Hours are actual clock time; SMR is the hour meter, OMR the odometer (km) for vehicles and trucks. Categories come from EUR activities in Master data → EMD."));
+      h("p", { class: "muted small" }, "Mechanical availability = (recorded − down) ÷ recorded. Use of availability = operating ÷ (recorded − down). Effective utilization = operating ÷ recorded. Hours are actual clock time (where an imported 2026 row has no times, its hour-meter hours are used); SMR is the hour meter, OMR the odometer (km) for vehicles and trucks. Categories come from EUR activities in Master data → EMD."));
   };
   root.append(h("div", { class: "dash" }, section("Equipment dashboard", "Availability and utilization from the EUR", h("div", { class: "row" }, h("label", { class: "row" }, "From ", from), h("label", { class: "row" }, " To ", to), " ", ty), body)));
   fillTy(); draw();
@@ -140,11 +141,11 @@ function dashboard(root) {
 }
 
 export function equipmentPage(root) {
-  const MODS = [["dash", "Dashboard"], ["eur", "EUR"], ["bh", "BH shift log"]];
+  const MODS = [["dash", "Dashboard"], ["eur", "EUR"]];
   const tabs = h("div", { class: "tabs" }), body = h("div", {});
   const draw = () => { const m = MODS.some((x) => x[0] === pref("eq_mod2", "dash")) ? pref("eq_mod2", "dash") : "dash";
     tabs.replaceChildren(...MODS.map(([k, l]) => h("button", { class: k === m ? "on" : "", onclick: () => { setPref("eq_mod2", k); draw(); } }, l)));
     const pane = h("div", {}); body.replaceChildren(pane);
-    if (m === "dash") dashboard(pane); else if (m === "eur") eurTab(pane); else pane.append(card("BH shift log", listView("bh_shift_log", { next: true }))); };
+    if (m === "dash") dashboard(pane); else eurTab(pane); };
   root.append(tabs, body); draw();
 }

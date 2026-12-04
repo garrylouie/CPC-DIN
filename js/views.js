@@ -59,13 +59,8 @@ function ticketEntry(root) {
         afterNext: (cs) => { cs.ticket_no.set((last()?.ticket_no || 0) + 1); } },
       onDraw: () => {} }));
   };
-  root.append(card("Trip tickets", h("div", { class: "bar" }, date, shift, btn("Booklets", () => bookletSheet()), btn("BH shift log", () => bhLogSheet(date.value)), btn("Late receipts", () => lateSheet())), sum, box)); redraw();
+  root.append(card("Trip tickets", h("div", { class: "bar" }, date, shift, btn("Booklets", () => bookletSheet()), btn("Late receipts", () => lateSheet())), sum, box)); redraw();
   DB.subscribe((t) => { if (root.isConnected && t === "trip_ticket") redraw(); });
-}
-/** BH shift log: the loading and receiving operators' hour meters per shift (EMD); their hours give the per-hour incentive */
-function bhLogSheet(d) {
-  sheet("BH shift log", listView("bh_shift_log", { rows: () => DB.live("bh_shift_log").filter((r) => !d || r.log_date === d), sort: (a, b) => String(a.log_date).localeCompare(String(b.log_date)),
-    defaults: () => ({ log_date: d, role: "Loading" }), next: true, form: { keep: ["log_date", "shift_id", "role", "activity_id"] }, imp: { note: "One row per BH, operator and shift." } }), [{ label: "Close", onclick: (cl) => cl() }]);
 }
 function bookletSheet() { const c = sheet("Ticket booklets", listView("ticket_booklet", { imp: { note: "One row per booklet: first and last ticket number." } }), [{ label: "Close", onclick: (cl) => cl() }]); }
 

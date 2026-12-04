@@ -51,7 +51,7 @@ export const routeFor = (v) => {
   return DB.live("haul_route").find((r) => r.active !== false && lc(r.activity) === lc(act.name) && lc(r.source) === lc(src.name) && lc(r.destination) === lc(dst.name) && (!r.material || !mat || lc(r.material) === lc(mat.name))) || null;
 };
 /** fields the app fills in on a form (shown, not typed) */
-export const AUTO = { trip_ticket: ["booklet_id", "shift_type_id", "wmt", "haul_route_id", "late_receipt", "encoded_by"], bh_shift_log: ["hours"], eur: ["smr_total", "actual_hours"] };
+export const AUTO = { trip_ticket: ["booklet_id", "shift_type_id", "wmt", "haul_route_id", "late_receipt", "encoded_by"], bh_shift_log: ["hours"], eur: ["smr_total", "actual_hours", "source"] };
 const takes = (p, mat) => { const m = String(p.materials || "").split(",").map(lc).filter(Boolean); return !m.length || !mat || m.includes(lc(mat.name)); };
 /** choices that depend on other fields of the same form */
 export function depFilter(t, f, v) {
@@ -97,8 +97,9 @@ export function derive(t, v) {
     if (empty(o.encoded_by)) o.encoded_by = Auth.session()?.user?.email || null;
   }
   if (t === "bh_shift_log" && isNum(o.hm_start) && isNum(o.hm_end) && +o.hm_end >= +o.hm_start) o.hours = Math.round((o.hm_end - o.hm_start) * 100) / 100;
-  if (t === "eur") { o.smr_total = isNum(o.smr_start) && isNum(o.smr_end) && +o.smr_end >= +o.smr_start ? Math.round((o.smr_end - o.smr_start) * 100) / 100 : null;
-    const sp = span(o); o.actual_hours = sp ? Math.round(((sp[1] - sp[0]) / 3600e3) * 100) / 100 : null;
+  if (t === "eur") { const keep = !empty(o.source);   // imported rows keep the workbook's totals where readings or times are missing
+    if (isNum(o.smr_start) && isNum(o.smr_end) && +o.smr_end >= +o.smr_start) o.smr_total = Math.round((o.smr_end - o.smr_start) * 100) / 100; else if (!keep) o.smr_total = null;
+    const sp = span(o); if (sp) o.actual_hours = Math.round(((sp[1] - sp[0]) / 3600e3) * 100) / 100; else if (!keep) o.actual_hours = null;
     if (empty(o.location) && o.unit_id) { const p = DB.live("eur").filter((r) => r.unit_id === o.unit_id && r.id !== o.id && r.location).sort((a, b) => (span(b)?.[0] || 0) - (span(a)?.[0] || 0))[0]; if (p) o.location = p.location; } }
   if (t === "haul_route" && !empty(o.source) && !empty(o.destination)) o.route = `${o.source} \u2192 ${o.destination}` + (o.activity === "Compositing" ? " (compositing)" : "");
   if (t === "haul_route" && isNum(o.distance_km)) o.haul_class = +o.distance_km > 3 ? "Long haul" : "Short haul";   // Long haul > 3 km, Short haul <= 3 km
@@ -232,13 +233,15 @@ export function shiftSpan(d, shiftId) {
 export const fmtT = (ms) => new Date(ms).toISOString().slice(11, 16), fmtD = (ms) => new Date(ms).toISOString().slice(0, 10);
 const desc = (r) => `${r.eur_date} ${r.time_start}–${r.time_end} (${DB.get("eur_activity", r.activity_id)?.name || "?"})`;
 function eurErrors(v, self, e0) {
-  const e = {};
-  if (!e0.time_start && !HM.test(String(v.time_start))) e.time_start = "Use hh:mm, e.g. 07:30";
-  if (!e0.time_end && !HM.test(String(v.time_end))) e.time_end = "Use hh:mm, e.g. 16:00";
-  if (isNum(v.smr_start) && isNum(v.smr_end) && +v.smr_end < +v.smr_start) e.smr_end = "Lower than the start reading";
+  const e = {}, old = !empty(v.source);           // imported 2026 rows: kept as they are, no sequence checks
+  if (!old) { for (const [k, l] of [["shift_id", "Choose the shift"], ["smr_start", "Enter the start reading"], ["time_start", "Enter the start time"], ["smr_end", "Enter the end reading"], ["time_end", "Enter the end time"]]) if (empty(v[k]) && !e0[k]) e[k] = l; }
+  if (!e0.time_start && !e.time_start && !empty(v.time_start) && !HM.test(String(v.time_start))) e.time_start = "Use hh:mm, e.g. 07:30";
+  if (!e0.time_end && !e.time_end && !empty(v.time_end) && !HM.test(String(v.time_end))) e.time_end = "Use hh:mm, e.g. 16:00";
   if (!e0.eur_date && v.eur_date > today()) e.eur_date = "Date is in the future";
+  if (old) return e;
+  if (isNum(v.smr_start) && isNum(v.smr_end) && +v.smr_end < +v.smr_start) e.smr_end = "Lower than the start reading";
   const me = span(v); if (!me || !v.unit_id || Object.keys(e).length) return e;
-  const others = DB.live("eur").filter((r) => r.unit_id === v.unit_id && r.id !== self?.id).map((r) => [r, span(r)]).filter((x) => x[1]);
+  const others = DB.live("eur").filter((r) => r.unit_id === v.unit_id && r.id !== self?.id && empty(r.source)).map((r) => [r, span(r)]).filter((x) => x[1]);
   const clash = others.find(([, s]) => me[0] < s[1] && s[0] < me[1]);
   if (clash) { e.time_start = "Overlaps " + desc(clash[0]); return e; }
   const prev = others.filter(([, s]) => s[1] <= me[0]).sort((a, b) => b[1][1] - a[1][1])[0], next = others.filter(([, s]) => s[0] >= me[1]).sort((a, b) => a[1][0] - b[1][0])[0];

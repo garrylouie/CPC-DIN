@@ -149,6 +149,13 @@ export const SCHEMA = {
     "l": "Chassis no."
    },
    {
+    "n": "year",
+    "t": "int",
+    "l": "Year arrived",
+    "min": 1950,
+    "max": 2100
+   },
+   {
     "n": "location",
     "t": "text",
     "l": "Location"
@@ -180,6 +187,7 @@ export const SCHEMA = {
    "serial_no",
    "vin",
    "chassis_no",
+   "year",
    "location",
    "status"
   ],
@@ -5382,10 +5390,14 @@ export const SCHEMA = {
     "req": true
    },
    {
+    "n": "series_no",
+    "t": "text",
+    "l": "Series no."
+   },
+   {
     "n": "shift_id",
     "t": "ref",
     "l": "Shift",
-    "req": true,
     "ref": "shift_slot"
    },
    {
@@ -5403,6 +5415,25 @@ export const SCHEMA = {
     "ref": "eur_activity"
    },
    {
+    "n": "details",
+    "t": "text",
+    "l": "Activity details"
+   },
+   {
+    "n": "department",
+    "t": "text",
+    "l": "Department"
+   },
+   {
+    "n": "mining",
+    "t": "sel",
+    "l": "Mining / non-mining",
+    "opts": [
+     "Mining",
+     "Non-mining"
+    ]
+   },
+   {
     "n": "location",
     "t": "text",
     "l": "Location"
@@ -5411,27 +5442,23 @@ export const SCHEMA = {
     "n": "smr_start",
     "t": "num",
     "l": "SMR / OMR start",
-    "req": true,
     "min": 0
    },
    {
     "n": "time_start",
     "t": "text",
-    "l": "Time start (hh:mm)",
-    "req": true
+    "l": "Time start (hh:mm)"
    },
    {
     "n": "smr_end",
     "t": "num",
     "l": "SMR / OMR end",
-    "req": true,
     "min": 0
    },
    {
     "n": "time_end",
     "t": "text",
-    "l": "Time end (hh:mm)",
-    "req": true
+    "l": "Time end (hh:mm)"
    },
    {
     "n": "smr_total",
@@ -5444,25 +5471,38 @@ export const SCHEMA = {
     "l": "Total time (actual)"
    },
    {
+    "n": "operator",
+    "t": "text",
+    "l": "Operator / driver"
+   },
+   {
     "n": "remarks",
     "t": "text",
     "l": "Remarks"
+   },
+   {
+    "n": "source",
+    "t": "text",
+    "l": "Source"
    }
   ],
   "label": "eur_date",
   "uniq": [],
   "cols": [
    "eur_date",
+   "series_no",
    "shift_id",
    "unit_id",
    "activity_id",
+   "details",
    "location",
    "smr_start",
    "time_start",
    "smr_end",
    "time_end",
    "smr_total",
-   "actual_hours"
+   "actual_hours",
+   "operator"
   ],
   "group": "EMD",
   "where": null,

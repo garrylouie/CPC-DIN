@@ -55,7 +55,8 @@ function conv(f, raw) {
   if (f.t === "ts") { const d = raw instanceof Date ? raw.toISOString().slice(0, 16) : s.replace(" ", "T"); return Number.isNaN(Date.parse(d)) ? { err: `"${s}" is not a date and time` } : { v: d.slice(0, 16) }; }
   if (f.t === "bool") { const b = ["yes", "y", "true", "1"].includes(s.toLowerCase()) ? true : ["no", "n", "false", "0"].includes(s.toLowerCase()) ? false : null; return b == null ? { err: `"${s}" is not Yes or No` } : { v: b }; }
   if (f.t === "sel") { const o = f.opts.find((x) => x === s.toLowerCase().replace(/\s+/g, "_") || norm(x) === norm(s)); return o ? { v: o } : { err: `"${s}" is not one of: ${f.opts.join(", ")}` }; }
-  if (f.t === "ref") { const r = refRows({ ...f, where: null }).find((x) => norm(labelOf(f.ref, x)) === norm(s)); return r ? { v: r.id } : { err: `"${s}" is not in ${SCHEMA[f.ref].title}` }; }
+  if (f.t === "ref") { const alt = (x) => (f.ref === "shift_slot" ? `${labelOf(f.ref, x)} (${DB.get("shift_type", x.shift_type_id)?.name || ""})` : null);   // "Day shift (2 x 12-hr)"
+    const r = refRows({ ...f, where: null }).find((x) => norm(labelOf(f.ref, x)) === norm(s)) || refRows({ ...f, where: null }).find((x) => alt(x) && norm(alt(x)) === norm(s)); return r ? { v: r.id } : { err: `"${s}" is not in ${SCHEMA[f.ref].title}` }; }
   return { v: s };
 }
 export async function parse(t, file) {
