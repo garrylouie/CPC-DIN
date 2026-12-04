@@ -4,7 +4,8 @@ import { h, card, btn } from "./ui.js";
 import { listView } from "./list.js";
 import { formSheet } from "./forms.js";
 import { today, n0, n2, isNum } from "./util.js";
-import { kpiCards, section } from "./prodcharts.js";
+import { kpiCards, section, panel, bars, lines, legend, C } from "./prodcharts.js";
+import { ODO } from "./eur.js";
 
 const pref = (k, d) => localStorage.getItem("cpcdin_" + k) || d, setPref = (k, v) => localStorage.setItem("cpcdin_" + k, v);
 const IN = new Set(["Beginning", "Delivery", "Borrowed", "Adjustment"]), OUT = new Set(["Issuance", "External issuance", "Returned (payment)"]);
@@ -88,6 +89,79 @@ function summary(root) {
   DB.subscribe((t) => { if (root.isConnected && ["fuel_txn", "fuel_tank", "equipment_unit", "craft", "fuel_consumer"].includes(t)) draw(); });
 }
 
+/** consumption group of an issuance: equipment type, sea craft, or the kind of other fuel user */
+const cap1 = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+export function groupOf(r) {
+  const u = DB.get("equipment_unit", r.unit_id);
+  if (u) return cap1(String(u.equip_type || "other").replace(/_/g, " "));
+  if (r.craft_id) return DB.get("craft", r.craft_id)?.ownership === "In-house" || !r.depot_id ? "Sea craft (in-house)" : "Sea craft (chartered / other)";
+  const k = DB.get("fuel_consumer", r.consumer_id)?.kind; return k ? cap1(k) : "Not recorded";
+}
+
+/** Fuel consumption dashboard: issued litres and FIFO cost by equipment type, by month, by unit, with L/h and km/L where the EUR has hours or km */
+function dashboard(root) {
+  const all = () => DB.live("fuel_txn");
+  const last = all().reduce((m, r) => (r.txn_date > m ? r.txn_date : m), "") || today();
+  const from = h("input", { type: "date", value: pref("fueld_from", last.slice(0, 4) + "-01-01") }), to = h("input", { type: "date", value: pref("fueld_to", last) });
+  const grp = h("select", {}), body = h("div", {});
+  const tbl = (cols, rows, right = 1, foot) => h("div", { class: "tbl" }, h("table", { class: "rep-t small" }, h("thead", {}, h("tr", {}, cols.map((x, i) => h("th", { class: i >= right ? "r" : "" }, x)))),
+    h("tbody", {}, rows.map((r) => h("tr", {}, r.map((x, i) => h("td", { class: i >= right ? "r" : "" }, x))))), foot ? h("tfoot", {}, h("tr", {}, foot.map((x, i) => h("td", { class: i >= right ? "r" : "" }, h("b", {}, x))))) : ""));
+  const draw = () => {
+    const A = all(), F = fifo(A), inR = (r) => (!from.value || r.txn_date >= from.value) && (!to.value || r.txn_date <= to.value);
+    const ISS = A.filter((r) => isUse(r) && inR(r));
+    const groups = [...new Set(ISS.map(groupOf))].sort(), g0 = pref("fueld_grp", "");
+    grp.replaceChildren(h("option", { value: "" }, "All types"), ...groups.map((x) => h("option", { value: x, selected: x === g0 }, x)));
+    const R = ISS.filter((r) => !grp.value || groupOf(r) === grp.value);
+    if (!R.length) return body.replaceChildren(h("p", { class: "muted" }, "No fuel issued in this period."));
+    // EUR hours and km per unit in the same period
+    const hrs = {}, km = {};
+    for (const e of DB.live("eur")) { if ((from.value && e.eur_date < from.value) || (to.value && e.eur_date > to.value)) continue;
+      const u = DB.get("equipment_unit", e.unit_id), odo = ODO.has(u?.equip_type);
+      const x = isNum(e.actual_hours) && +e.actual_hours > 0 ? +e.actual_hours : !odo && isNum(e.smr_total) ? +e.smr_total : 0; hrs[e.unit_id] = (hrs[e.unit_id] || 0) + x;
+      if (odo && isNum(e.km_run)) km[e.unit_id] = (km[e.unit_id] || 0) + +e.km_run; }
+    const z = () => ({ l: 0, c: 0, n: 0, units: new Set(), days: new Set(), h: 0, hl: 0, k: 0, kl: 0 });
+    const tot = z(), byG = {}, byU = {}, byM = {}, byGM = {}, byD = {};
+    for (const r of R) { const g = groupOf(r), q = +r.liters || 0, c = F.cost[r.id]?.cost || 0, key = r.unit_id || r.craft_id || r.consumer_id || r.unit_code || "?", m = r.txn_date.slice(0, 7);
+      for (const o of [tot, byG[g] ||= z(), byU[key] ||= Object.assign(z(), { g, r }), byM[m] ||= z(), (byGM[g] ||= {})[m] ||= z()]) { o.l += q; o.c += c; o.n++; o.units.add(key); o.days.add(r.txn_date); }
+      const d = r.dept || "Not recorded", od = byD[d] ||= z(); od.l += q; od.c += c; }
+    // fuel rates: only units with both fuel and EUR hours / km in the period
+    for (const [k, o] of Object.entries(byU)) { const g = byG[o.g];
+      if (hrs[k] > 0) { o.h = hrs[k]; o.hl = o.l; g.h += hrs[k]; g.hl += o.l; tot.h += hrs[k]; tot.hl += o.l; }
+      if (km[k] > 0) { o.k = km[k]; o.kl = o.l; g.k += km[k]; g.kl += o.l; tot.k += km[k]; tot.kl += o.l; } }
+    const lph = (o) => (o.h > 0 ? n2(o.hl / o.h) : "–"), kpl = (o) => (o.kl > 0 ? n2(o.k / o.kl) : "–");
+    const G = Object.entries(byG).sort((a, b) => b[1].l - a[1].l), MS = Object.keys(byM).sort(), mlab = (k) => `${MON[+k.slice(5) - 1]} ${k.slice(2, 4)}`;
+    const top = G.slice(0, 6).map(([k]) => k), colors = [C[0], C[1], C[2], "#8e44ad", "#c0392b", "#7f8c8d"];
+    const trendS = top.map((g, i) => ({ name: g, color: colors[i], get: (m) => byGM[g]?.[m.k]?.l || 0 }));
+    const units = Object.entries(byU).sort((a, b) => b[1].l - a[1].l), nm = (k, o) => takerOf(o.r) || k;
+    body.replaceChildren(
+      kpiCards([{ label: "Fuel issued", value: n0(tot.l), unit: "L", sub: `${n0(tot.units.size)} units / users · ${n0(tot.n)} issuances` },
+        { label: "FIFO cost", value: peso(tot.c), sub: `${n2(tot.c / tot.l)} PHP/L` },
+        { label: "Average per day", value: n0(tot.l / Math.max(1, tot.days.size)), unit: "L", sub: `${tot.days.size} days with issuances` },
+        { label: "Fuel rate (EUR hours)", value: lph(tot), unit: "L/h", sub: tot.h ? `${n0(tot.hl)} L over ${n0(tot.h)} h, units with EUR` : "no EUR hours in the period" },
+        tot.k ? { label: "Distance per litre", value: kpl(tot), unit: "km/L", sub: `${n0(tot.k)} km, odometer units with EUR` } : null,
+        { label: "Top type", value: G[0][0], sub: `${n0(G[0][1].l)} L · ${Math.round((G[0][1].l / tot.l) * 100)}% of issued` }]),
+      h("div", { class: "cgrid" },
+        panel("Fuel by equipment type", "Litres issued in the period", bars(G.map(([k, o]) => ({ label: k, o })), [{ name: "Litres", color: C[0], get: (m) => m.o.l }], "L")),
+        panel("Monthly consumption", "Litres issued per month", bars(MS.map((k) => ({ label: mlab(k), o: byM[k] })), [{ name: "Litres", color: C[0], get: (m) => m.o.l }], "L")),
+        panel("Monthly trend by type", "Top types, litres per month", lines(MS.map((k) => ({ label: mlab(k), k })), trendS, "L"), legend(trendS.map((x) => [x.color, x.name]))),
+        panel("Monthly FIFO cost", "PHP per month", bars(MS.map((k) => ({ label: mlab(k), o: byM[k] })), [{ name: "Cost", color: C[1], get: (m) => m.o.c / 1000 }], "k PHP"))),
+      section("Consumption by equipment type", "L/h uses EUR hours (actual, or SMR for hour-meter units); km/L uses the EUR KM run. Only units with both fuel and EUR in the period count toward the rates.", null,
+        tbl(["Type", "Units / users", "Issuances", "Litres", "% of issued", "FIFO cost", "PHP/L", "L per unit", "L/h", "km/L"],
+          G.map(([k, o]) => [k, o.units.size, n0(o.n), n0(o.l), Math.round((o.l / tot.l) * 100) + "%", peso(o.c), n2(o.c / o.l), n0(o.l / o.units.size), lph(o), kpl(o)]), 1,
+          ["All types", tot.units.size, n0(tot.n), n0(tot.l), "100%", peso(tot.c), n2(tot.c / tot.l), n0(tot.l / tot.units.size), lph(tot), kpl(tot)])),
+      section("By month and type", "Litres", null, tbl(["Type", ...MS.map(mlab), "Total"],
+        G.map(([k, o]) => [k, ...MS.map((m) => (byGM[k]?.[m] ? n0(byGM[k][m].l) : "–")), n0(o.l)]), 1, ["All types", ...MS.map((m) => n0(byM[m].l)), n0(tot.l)])),
+      section("Top 20 consumers", "Units and users with the most fuel issued", null, tbl(["Unit / user", "Type", "Issuances", "Litres", "FIFO cost", "EUR hours", "L/h", "km/L"],
+        units.slice(0, 20).map(([k, o]) => [nm(k, o), o.g, n0(o.n), n0(o.l), peso(o.c), o.h ? n0(o.h) : "–", lph(o), kpl(o)]))),
+      section("By department", "", null, tbl(["Department", "Litres", "% of issued", "FIFO cost"],
+        Object.entries(byD).sort((a, b) => b[1].l - a[1].l).map(([k, o]) => [k, n0(o.l), Math.round((o.l / tot.l) * 100) + "%", peso(o.c)]))));
+  };
+  for (const [el, k] of [[from, "fueld_from"], [to, "fueld_to"], [grp, "fueld_grp"]]) el.onchange = () => { setPref(k, el.value); draw(); };
+  root.append(h("div", { class: "dash" }, section("Fuel consumption dashboard", "Diesel issued by equipment type, unit and month (FIFO cost)", h("div", { class: "row" }, h("label", { class: "row" }, "From ", from), h("label", { class: "row" }, " To ", to), " ", grp), body)));
+  draw();
+  DB.subscribe((t) => { if (root.isConnected && ["fuel_txn", "eur", "equipment_unit", "craft", "fuel_consumer"].includes(t)) draw(); });
+}
+
 function txns(root) {
   root.append(card("Fuel transactions", h("p", { class: "muted small" }, "One row per movement. Delivery: supplier to a depot, or to a sea craft when there is no depot (also the arrival ROB of an in-house craft). Issuance: depot to equipment, sea craft or other fuel user; with no depot it is an in-house craft's own daily use. External issuance: lent or given outside CPC. Borrowed, Returned (payment), Adjustment. Transfer: a move inside the site; it does not change the site stock."),
     listView("fuel_txn", { sort: (a, b) => String(b.txn_date).localeCompare(String(a.txn_date)) || String(b.txn_time || "").localeCompare(String(a.txn_time || "")),
@@ -96,17 +170,17 @@ function txns(root) {
 }
 
 export function supplyPage(root) {
-  const MODS = [["fuel", "Fuel"], ["wh", "Warehouse"]], SUB = [["sum", "Summary"], ["txn", "Transactions"]];
+  const MODS = [["fuel", "Fuel"], ["wh", "Warehouse"]], SUB = [["dash", "Dashboard"], ["sum", "Summary"], ["txn", "Transactions"]];
   const tabs = h("div", { class: "tabs" }), body = h("div", {});
   const draw = () => {
     const m = MODS.some((x) => x[0] === pref("scm_mod", "fuel")) ? pref("scm_mod", "fuel") : "fuel";
     tabs.replaceChildren(...MODS.map(([k, l]) => h("button", { class: k === m ? "on" : "", onclick: () => { setPref("scm_mod", k); draw(); } }, l)));
     const pane = h("div", {}); body.replaceChildren(pane);
     if (m === "wh") return pane.append(card("Warehouse", h("p", { class: "muted" }, "Warehouse is being set up: items, stock on hand, receipts and issues will be recorded here.")));
-    const s = SUB.some((x) => x[0] === pref("fuel_sub", "sum")) ? pref("fuel_sub", "sum") : "sum";
+    const s = SUB.some((x) => x[0] === pref("fuel_sub", "dash")) ? pref("fuel_sub", "dash") : "dash";
     const st = h("div", { class: "tabs sub" }, SUB.map(([k, l]) => h("button", { class: k === s ? "on" : "", onclick: () => { setPref("fuel_sub", k); draw(); } }, l)));
     const inner = h("div", {}); pane.append(st, inner);
-    if (s === "sum") summary(inner); else txns(inner);
+    if (s === "dash") dashboard(inner); else if (s === "sum") summary(inner); else txns(inner);
   };
   root.append(tabs, body); draw();
 }
