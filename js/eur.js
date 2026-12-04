@@ -92,7 +92,8 @@ const MA = (o) => pct(o.T - o.Down, o.T), UA = (o) => pct(o.Operating, o.T - o.D
 /** planning assumptions for the 2026 data: [planned operating h/day, standby h/day]; breakdown = planned - (operating + standby) */
 export const PLAN = { excavator: [20, 4], grader: [12, 2], road_compactor: [12, 2], loader: [12, 2], water_truck: [22, 2], service_vehicle: [10, 2] };
 export const LOW = 0.5;                              // a unit averaging under half its planned hours has its standby counted as breakdown
-const HIDE = new Set(["dump_truck"]);                // dump trucks: measured from haul trips, not on this dashboard
+const HIDE = new Set(["dump_truck"]);
+export const SEASON = ["03", "10"];                 // operating season: March to October                // dump trucks: measured from haul trips, not on this dashboard
 const hrsOf = (r, odo) => (isNum(r.actual_hours) && +r.actual_hours > 0 ? +r.actual_hours : !odo && isNum(r.smr_total) ? +r.smr_total : 0);
 
 /** per-unit figures. Planned types: every calendar day in the range counts (planned h/day each); a day with no EUR hours is breakdown.
@@ -142,6 +143,11 @@ function dashboard(root) {
     const rows = DB.live("eur").filter((r) => !HIDE.has(tyOf(r)) && (!from.value || r.eur_date >= from.value) && (!to.value || r.eur_date <= to.value) && (!ty.value || tyOf(r) === ty.value));
     if (!rows.length) return body.replaceChildren(h("p", { class: "muted" }, "No EUR entries in this period. Record them under the EUR tab."));
     const U = unitKpis(rows, from.value, to.value, ty.value), byT = {};
+    // monthly trend: always the whole operating season (March to October) of the year in view, whatever the date range
+    const Y = (to.value || rows.map((r) => r.eur_date).sort().at(-1) || today()).slice(0, 4), s0 = `${Y}-${SEASON[0]}-01`, s1 = `${Y}-${SEASON[1]}-31`;
+    const SU = unitKpis(DB.live("eur").filter((r) => !HIDE.has(tyOf(r)) && r.eur_date >= s0 && r.eur_date <= s1 && (!ty.value || tyOf(r) === ty.value)), s0, s1, ty.value);
+    const seasonOf = (k) => tot(Object.values(SU).filter((x) => x.ty === k && (x.n || x.ld)), k).months || {};
+    const SM = Array.from({ length: +SEASON[1] - +SEASON[0] + 1 }, (_, i) => `${Y}-${String(+SEASON[0] + i).padStart(2, "0")}`);
     for (const [id, o] of Object.entries(U)) if (o.n || o.ld) (byT[o.ty] ||= []).push([id, o]);
     const keys = Object.keys(byT).sort((a, b) => (PLAN[a] ? 0 : 1) - (PLAN[b] ? 0 : 1) || a.localeCompare(b));
     const meter = (o) => (o.odo ? (o.km ? n0(o.km) + " km" : "–") : o.smr ? n2(o.smr) + " h" : "–");
@@ -160,8 +166,8 @@ function dashboard(root) {
         : [{ label: "Recorded hours", value: n0(o.T), unit: "h" }, { label: "Operating hours", value: n0(o.op), unit: "h" }, { label: "Effective utilization", value: p0(K.EU), sub: "operating ÷ recorded" }];
       const cols = P ? ["Unit", "New code", "Days reported", "Planned h", "Operating h", "Standby h", "Breakdown h", "MA", "UA", "EU", o.odo ? "KM run" : "SMR (hrs)", "Low use", "Long down"] : ["Unit", "New code", "Days", "Recorded h", "Operating h", "EU", o.odo ? "KM run" : "SMR (hrs)"];
       const r = (lab, code, x) => { const Q = kp(x); return P ? [lab, code, n0(x.n), n0(x.plan), n2(x.opc), n2(x.stby), n2(x.bd), p0(Q.MA), p0(Q.UA), p0(Q.EU), meter(x), x.low === true ? "Yes" : typeof x.low === "number" ? x.low : "", x.ld === true ? "Yes" : typeof x.ld === "number" ? x.ld : ""] : [lab, code, n0(x.n), n2(x.T), n2(x.op), p0(Q.EU), meter(x)]; };
-      const MK = P ? Object.keys(o.months).sort() : [], kS = [{ name: "MA", color: C[0], get: (m) => pct(m.o.plan - m.o.bd, m.o.plan) }, { name: "UA", color: C[1], get: (m) => pct(m.o.opc, m.o.opc + m.o.stby) }, { name: "EU", color: C[2], get: (m) => pct(m.o.opc, m.o.plan) }];
-      const trend = P && MK.length ? panel(`${cap(k)}: monthly trend`, "Percent per calendar month (part months count only the days in the date range)", lines(MK.map((x) => ({ label: mlab(x), o: o.months[x] })), kS, "%", n0), legend(kS.map((x) => [x.color, x.name]))) : "";
+      const SO = P ? seasonOf(k) : {}, MK = P ? SM : [], kS = [{ name: "MA", color: C[0], get: (m) => pct(m.o.plan - m.o.bd, m.o.plan) }, { name: "UA", color: C[1], get: (m) => pct(m.o.opc, m.o.opc + m.o.stby) }, { name: "EU", color: C[2], get: (m) => pct(m.o.opc, m.o.plan) }];
+      const trend = P && MK.length ? panel(`${cap(k)}: monthly trend`, `Percent per calendar month, operating season ${mlab(SM[0])} – ${mlab(SM.at(-1))} (not limited by the date range above)`, lines(MK.map((x) => ({ label: mlab(x), o: SO[x] || { plan: 0, opc: 0, stby: 0, bd: 0 } })), kS, "%", n0), legend(kS.map((x) => [x.color, x.name]))) : "";
       return section(cap(k), sub, null, kpiCards(cards), trend, h("div", { class: "tbl" }, h("table", { class: "rep-t small" }, h("thead", {}, h("tr", {}, cols.map((x, i) => h("th", { class: i > 1 ? "r" : "" }, x)))),
         h("tbody", {}, L.map(([id, x]) => h("tr", {}, r(unit(id)?.unit_no || "?", unit(id)?.new_code || "", x).map((y, i) => td(y, i, 1))))),
         h("tfoot", {}, h("tr", {}, r(`All ${cap(k)}`, "", o).map((y, i) => h("td", { class: i > 1 ? "r" : "" }, h("b", {}, y))))))));
