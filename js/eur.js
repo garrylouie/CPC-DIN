@@ -99,57 +99,34 @@ function dashboard(root) {
   const draw = () => {
     const rows = DB.live("eur").filter((r) => (!from.value || r.eur_date >= from.value) && (!to.value || r.eur_date <= to.value) && (!ty.value || unit(r.unit_id)?.equip_type === ty.value));
     const G = gaps().filter((g) => (!from.value || g.eur_date >= from.value) && (!to.value || g.eur_date <= to.value) && (!ty.value || unit(g.unit_id)?.equip_type === ty.value));
-    if (!rows.length) return body.replaceChildren(h("p", { class: "muted" }, "No EUR entries in this period. Record them under the EUR tab."), G.length ? section("Gaps to record", "", null, gapTable(G)) : "");
+    if (!rows.length) return body.replaceChildren(h("p", { class: "muted" }, "No EUR entries in this period. Record them under the EUR tab."));
     const { all, byUnit, byType, byDay, byAct } = agg(rows), ud = Object.values(byUnit).reduce((s, o) => s + o.days.size, 0);
     const topDown = Object.entries(byUnit).filter(([, o]) => o.Down > 0).sort((a, b) => b[1].Down - a[1].Down).slice(0, 10);
     const TY = Object.keys(byType).sort().map((k) => ({ label: cap(k), o: byType[k] })), D = Object.keys(byDay).sort().map((k) => ({ label: k.slice(5), o: byDay[k] }));
     const hrsS = [{ name: "Operating", color: C[0], get: (m) => m.o.Operating }, { name: "Standby + delay", color: C[2], get: (m) => m.o.Standby + m.o.Delay }, { name: "Down", color: C[1], get: (m) => m.o.Down }];
     const kpiS = [{ name: "Mechanical availability", color: C[0], get: (m) => MA(m.o) }, { name: "Use of availability", color: C[1], get: (m) => UA(m.o) }];
-    const cols = ["Unit", "New code", "Days", "Recorded h", "Operating h", "Standby h", "Delay h", "Down h", "MA", "UA", "EU", "SMR (hrs)", "KM run"];
-    const row = (lab, code, o, odo) => [lab, code, o.days.size, n2(o.T), n2(o.Operating), n2(o.Standby), n2(o.Delay), n2(o.Down), p0(MA(o)), p0(UA(o)), p0(EU(o)), !odo && o.smr ? n2(o.smr) : "–", odo && o.km ? n0(o.km) : "–"];
+    const cols = ["Unit", "New code", "Days", "Recorded h", "Operating h", "Standby h", "Delay h", "Down h", "EU", "SMR (hrs)", "KM run"];
+    const row = (lab, code, o, odo) => [lab, code, o.days.size, n2(o.T), n2(o.Operating), n2(o.Standby), n2(o.Delay), n2(o.Down), p0(EU(o)), !odo && o.smr ? n2(o.smr) : "–", odo && o.km ? n0(o.km) : "–"];
     const unitsOf = (k) => Object.entries(byUnit).filter(([id]) => (unit(id)?.equip_type || "other") === k).sort((a, b) => String(unit(a[0])?.unit_no).localeCompare(String(unit(b[0])?.unit_no), undefined, { numeric: true }));
-    const tcols = ["Equipment type", "Units", "Recorded h", "Operating h", "Down h", "MA", "UA", "EU", "SMR (hrs)", "KM run"];
+    const tcols = ["Equipment type", "Units", "Recorded h", "Operating h", "Down h", "EU", "SMR (hrs)", "KM run"];
     const typeTable = h("div", { class: "tbl" }, h("table", { class: "rep-t small" }, h("thead", {}, h("tr", {}, tcols.map((x, i) => h("th", { class: i ? "r" : "" }, x)))),
       h("tbody", {}, TY.map(({ label, o }, i) => { const k = Object.keys(byType).sort()[i], odo = ODO.has(k);
-        return h("tr", {}, [label, o.units.size, n2(o.T), n2(o.Operating), n2(o.Down), p0(MA(o)), p0(UA(o)), p0(EU(o)), !odo && o.smr ? n2(o.smr) : "–", odo && o.km ? n0(o.km) : "–"].map((x, j) => h("td", { class: j ? "r" : "" }, x))); }))));
+        return h("tr", {}, [label, o.units.size, n2(o.T), n2(o.Operating), n2(o.Down), p0(EU(o)), !odo && o.smr ? n2(o.smr) : "–", odo && o.km ? n0(o.km) : "–"].map((x, j) => h("td", { class: j ? "r" : "" }, x))); }))));
     const typeBlock = (k) => { const o = byType[k], odo = ODO.has(k), U = unitsOf(k), d = [...o.days].length;
       return section(cap(k), `${o.units.size} unit(s) reporting · ${odo ? "odometer (OMR): Total KM run" : "hour meter (SMR): Total SMR in hours"}`, null,
         kpiCards([{ label: "Recorded hours", value: n0(o.T), unit: "h", sub: `avg ${n2(o.T / Math.max(1, U.reduce((s, [, x]) => s + x.days.size, 0)))} h per unit-day` },
           { label: "Operating hours", value: n0(o.Operating), unit: "h" }, { label: "Down hours", value: n0(o.Down), unit: "h", sub: `standby ${n0(o.Standby)} h · delay ${n0(o.Delay)} h` },
-          { label: "Mechanical availability", value: p0(MA(o)), tone: MA(o) >= 85 ? "good" : MA(o) < 70 ? "bad" : "" },
-          { label: "Use of availability", value: p0(UA(o)), tone: UA(o) >= 75 ? "good" : UA(o) < 50 ? "bad" : "" }, { label: "Effective utilization", value: p0(EU(o)) },
+          { label: "Effective utilization", value: p0(EU(o)), tone: EU(o) >= 60 ? "good" : EU(o) < 35 ? "bad" : "" },
           odo ? { label: "Total KM run", value: n0(o.km), unit: "km", sub: o.Operating && o.km ? `${n2(o.km / o.Operating)} km per operating h` : "" } : { label: "Total SMR", value: n0(o.smr), unit: "h", sub: o.opMeter ? `${p0(pct(o.smr, o.opMeter))} of operating time` : "" }]),
         h("div", { class: "tbl" }, h("table", { class: "rep-t small" }, h("thead", {}, h("tr", {}, cols.map((x, i) => h("th", { class: i > 1 ? "r" : "" }, x)))),
           h("tbody", {}, U.map(([id, x]) => h("tr", {}, row(unit(id)?.unit_no || "?", unit(id)?.new_code || "", x, odo).map((y, i) => h("td", { class: i > 1 ? "r" : "" }, y))))),
           h("tfoot", {}, h("tr", {}, row(`All ${cap(k)}`, "", { ...o, days: { size: U.reduce((s, [, x]) => s + x.days.size, 0) } }, odo).map((y, i) => h("td", { class: i > 1 ? "r" : "" }, h("b", {}, y))))))));
     };
     body.replaceChildren(
-      kpiCards([
-        { label: "Units reported", value: n0(all.units.size), sub: `${n0(ud)} unit-days` },
-        { label: "Recorded hours", value: n0(all.T), unit: "h", sub: `avg ${n2(all.T / Math.max(1, ud))} h per unit-day` },
-        { label: "Operating hours", value: n0(all.Operating), unit: "h", sub: `avg ${n2(all.Operating / Math.max(1, ud))} h per unit-day` },
-        { label: "Down hours", value: n0(all.Down), unit: "h", sub: `standby ${n0(all.Standby)} h · delay ${n0(all.Delay)} h` },
-        { label: "Mechanical availability", value: p0(MA(all)), sub: "(recorded − down) ÷ recorded", tone: MA(all) >= 85 ? "good" : MA(all) < 70 ? "bad" : "" },
-        { label: "Use of availability", value: p0(UA(all)), sub: "operating ÷ available", tone: UA(all) >= 75 ? "good" : UA(all) < 50 ? "bad" : "" },
-        { label: "Effective utilization", value: p0(EU(all)), sub: "operating ÷ recorded" },
-        { label: "Total SMR", value: n0(all.smr), unit: "h", sub: "hour-meter units" },
-        all.km ? { label: "Total KM run", value: n0(all.km), unit: "km", sub: "odometer units: trucks and vehicles" } : null,
-        { label: "Gaps to record", value: n0(G.length), sub: G.length ? "see the list below" : "all shifts complete", tone: G.length ? "bad" : "good" }]),
-      h("div", { class: "cgrid" },
-        panel("Hours by equipment type", "Recorded hours by category", bars(TY, hrsS, "h"), legend(hrsS.map((s) => [s.color, s.name]))),
-        panel("Availability and utilization by type", "Percent", bars(TY, kpiS, "%", n0), legend(kpiS.map((s) => [s.color, s.name]))),
-        panel("Daily trend", "Percent per day, all units in the filter", lines(D, kpiS, "%", n0), legend(kpiS.map((s) => [s.color, s.name]))),
-        panel("Top downtime units", "Down hours (breakdown, PM, repairs)", topDown.length ? bars(topDown.map(([id, o]) => ({ label: unit(id)?.unit_no || "?", o })), [{ name: "Down", color: C[1], get: (m) => m.o.Down }], "h") : h("p", { class: "muted" }, "No down time in this period."))),
-      section("KPIs by equipment type", "One block per type: hours, availability and utilization, SMR hours or KM run, then its units", null, typeTable),
-      ...Object.keys(byType).sort().map(typeBlock),
-      section("Hours by activity", "", null, h("div", { class: "tbl" }, h("table", { class: "rep-t small" },
-        h("thead", {}, h("tr", {}, ["Activity", "Category", "Hours", "% of recorded", "Units"].map((x, i) => h("th", { class: i > 1 ? "r" : "" }, x)))),
-        h("tbody", {}, Object.entries(byAct).sort((a, b) => b[1].hrs - a[1].hrs).map(([id, a]) => { const ac = DB.get("eur_activity", id);
-          return h("tr", {}, h("td", {}, ac?.name || "?"), h("td", {}, ac?.category || ""), h("td", { class: "r" }, n2(a.hrs)), h("td", { class: "r" }, p0(pct(a.hrs, all.T))), h("td", { class: "r" }, a.units.size)); }))))),
-      section("Gaps to record", "Time left out of a shift, or meter readings that do not follow on", null, gapTable(G)),
-      h("p", { class: "muted small" }, "Mechanical availability = (recorded − down) ÷ recorded. Use of availability = operating ÷ (recorded − down). Effective utilization = operating ÷ recorded. Hours are actual clock time (where an imported 2026 row has no times, its hour-meter hours are used); Total SMR is in hours (hour-meter units); Total KM run is in kilometres (odometer units: trucks and vehicles). Categories come from EUR activities in Master data → EMD."));
+      section("Utilization by equipment type", "Effective utilization = operating ÷ recorded hours. Availability (MA, UA) is left out until the EUR records down time completely.", null, typeTable),
+      ...Object.keys(byType).sort().map(typeBlock));
   };
-  root.append(h("div", { class: "dash" }, section("Equipment dashboard", "Availability and utilization from the EUR", h("div", { class: "row" }, h("label", { class: "row" }, "From ", from), h("label", { class: "row" }, " To ", to), " ", ty), body)));
+  root.append(h("div", { class: "dash" }, section("Equipment dashboard", "Utilization from the EUR", h("div", { class: "row" }, h("label", { class: "row" }, "From ", from), h("label", { class: "row" }, " To ", to), " ", ty), body)));
   fillTy(); draw();
   DB.subscribe((t) => { if (root.isConnected && ["eur", "eur_activity", "equipment_unit"].includes(t)) { fillTy(); draw(); } });
 }
