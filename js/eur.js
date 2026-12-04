@@ -105,22 +105,36 @@ function dashboard(root) {
     const TY = Object.keys(byType).sort().map((k) => ({ label: cap(k), o: byType[k] })), D = Object.keys(byDay).sort().map((k) => ({ label: k.slice(5), o: byDay[k] }));
     const hrsS = [{ name: "Operating", color: C[0], get: (m) => m.o.Operating }, { name: "Standby + delay", color: C[2], get: (m) => m.o.Standby + m.o.Delay }, { name: "Down", color: C[1], get: (m) => m.o.Down }];
     const kpiS = [{ name: "Mechanical availability", color: C[0], get: (m) => MA(m.o) }, { name: "Use of availability", color: C[1], get: (m) => UA(m.o) }];
-    const cols = ["Unit", "New code", "Days", "Recorded h", "Operating h", "Standby h", "Delay h", "Down h", "EU", "SMR (hrs)", "KM run"];
+    const cols = ["Unit", "New code", "Days", "Recorded h", "Operating h", "Standby h", "Delay h", "Down h", "EU", "SMR (hrs)", "KM run", "Trend (EU)"];
     const row = (lab, code, o, odo) => [lab, code, o.days.size, n2(o.T), n2(o.Operating), n2(o.Standby), n2(o.Delay), n2(o.Down), p0(EU(o)), !odo && o.smr ? n2(o.smr) : "–", odo && o.km ? n0(o.km) : "–"];
     const unitsOf = (k) => Object.entries(byUnit).filter(([id]) => (unit(id)?.equip_type || "other") === k).sort((a, b) => String(unit(a[0])?.unit_no).localeCompare(String(unit(b[0])?.unit_no), undefined, { numeric: true }));
     const tcols = ["Equipment type", "Units", "Recorded h", "Operating h", "Down h", "EU", "SMR (hrs)", "KM run"];
     const typeTable = h("div", { class: "tbl" }, h("table", { class: "rep-t small" }, h("thead", {}, h("tr", {}, tcols.map((x, i) => h("th", { class: i ? "r" : "" }, x)))),
       h("tbody", {}, TY.map(({ label, o }, i) => { const k = Object.keys(byType).sort()[i], odo = ODO.has(k);
         return h("tr", {}, [label, o.units.size, n2(o.T), n2(o.Operating), n2(o.Down), p0(EU(o)), !odo && o.smr ? n2(o.smr) : "–", odo && o.km ? n0(o.km) : "–"].map((x, j) => h("td", { class: j ? "r" : "" }, x))); }))));
+    // trends: months when the period is long, weeks otherwise; utilization (operating ÷ recorded) per bucket
+    const ds = rows.map((r) => r.eur_date).sort(), spanDays = (Date.parse(ds.at(-1)) - Date.parse(ds[0])) / 864e5, monthly = spanDays > 92;
+    const wk = (d) => { const t = new Date(d + "T00:00:00Z"); return addDays(d, -((t.getUTCDay() + 6) % 7)); }, bk = (d) => (monthly ? d.slice(0, 7) : wk(d));
+    const trU = {}, trT = {}, bset = new Set();
+    for (const r of rows) { const u = unit(r.unit_id), ty = u?.equip_type || "other", odo = ODO.has(ty), c = catOf(r), b = bk(r.eur_date), hrs = isNum(r.actual_hours) && +r.actual_hours > 0 ? +r.actual_hours : !odo && isNum(r.smr_total) ? +r.smr_total : 0;
+      bset.add(b); for (const o of [((trU[r.unit_id] ||= {})[b] ||= { T: 0, Operating: 0 }), ((trT[ty] ||= {})[b] ||= { T: 0, Operating: 0 })]) { o.T += hrs; if (c === "Operating") o.Operating += hrs; } }
+    const B = [...bset].sort(), blab = (b) => (monthly ? b : b.slice(5)), euS = [{ name: "Effective utilization", color: C[0], get: (m) => EU(m.o) }];
+    const spark = (id) => { const V = B.map((b) => { const o = trU[id]?.[b]; return o && o.T > 0 ? EU(o) : NaN; }), ok = V.filter(isFinite);
+      const W = 130, Hh = 28, x = (i) => (B.length < 2 ? W / 2 : 2 + ((W - 4) * i) / (B.length - 1)), y = (v) => Hh - 3 - (Math.min(100, v) / 100) * (Hh - 6);
+      let d = "", pen = false; V.forEach((v, i) => { if (!isFinite(v)) { pen = false; return; } d += (pen ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1); pen = true; });
+      const dots = V.map((v, i) => (isFinite(v) ? `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="2" fill="#0F6E56"/>` : "")).join("");
+      const el = h("span", { title: B.map((b, i) => `${blab(b)}: ${isFinite(V[i]) ? Math.round(V[i]) + "%" : "–"}`).join("\n") });
+      el.innerHTML = ok.length ? `<svg width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}"><path d="${d}" fill="none" stroke="#0F6E56" stroke-width="1.5"/>${dots}</svg>` : "–"; return el; };
     const typeBlock = (k) => { const o = byType[k], odo = ODO.has(k), U = unitsOf(k), d = [...o.days].length;
       return section(cap(k), `${o.units.size} unit(s) reporting · ${odo ? "odometer (OMR): Total KM run" : "hour meter (SMR): Total SMR in hours"}`, null,
         kpiCards([{ label: "Recorded hours", value: n0(o.T), unit: "h", sub: `avg ${n2(o.T / Math.max(1, U.reduce((s, [, x]) => s + x.days.size, 0)))} h per unit-day` },
           { label: "Operating hours", value: n0(o.Operating), unit: "h" }, { label: "Down hours", value: n0(o.Down), unit: "h", sub: `standby ${n0(o.Standby)} h · delay ${n0(o.Delay)} h` },
           { label: "Effective utilization", value: p0(EU(o)), tone: EU(o) >= 60 ? "good" : EU(o) < 35 ? "bad" : "" },
           odo ? { label: "Total KM run", value: n0(o.km), unit: "km", sub: o.Operating && o.km ? `${n2(o.km / o.Operating)} km per operating h` : "" } : { label: "Total SMR", value: n0(o.smr), unit: "h", sub: o.opMeter ? `${p0(pct(o.smr, o.opMeter))} of operating time` : "" }]),
+        panel(`${cap(k)}: utilization trend`, `Effective utilization per ${monthly ? "month" : "week (starting Monday)"}, all ${cap(k)} units in the filter`, lines(B.map((b) => ({ label: blab(b), o: trT[k]?.[b] || { T: 0, Operating: 0 } })), euS, "%", n0)),
         h("div", { class: "tbl" }, h("table", { class: "rep-t small" }, h("thead", {}, h("tr", {}, cols.map((x, i) => h("th", { class: i > 1 ? "r" : "" }, x)))),
-          h("tbody", {}, U.map(([id, x]) => h("tr", {}, row(unit(id)?.unit_no || "?", unit(id)?.new_code || "", x, odo).map((y, i) => h("td", { class: i > 1 ? "r" : "" }, y))))),
-          h("tfoot", {}, h("tr", {}, row(`All ${cap(k)}`, "", { ...o, days: { size: U.reduce((s, [, x]) => s + x.days.size, 0) } }, odo).map((y, i) => h("td", { class: i > 1 ? "r" : "" }, h("b", {}, y))))))));
+          h("tbody", {}, U.map(([id, x]) => h("tr", {}, [...row(unit(id)?.unit_no || "?", unit(id)?.new_code || "", x, odo), spark(id)].map((y, i) => h("td", { class: i > 1 ? "r" : "" }, y))))),
+          h("tfoot", {}, h("tr", {}, [...row(`All ${cap(k)}`, "", { ...o, days: { size: U.reduce((s, [, x]) => s + x.days.size, 0) } }, odo), ""].map((y, i) => h("td", { class: i > 1 ? "r" : "" }, h("b", {}, y))))))));
     };
     body.replaceChildren(
       section("Utilization by equipment type", "Effective utilization = operating ÷ recorded hours. Availability (MA, UA) is left out until the EUR records down time completely.", null, typeTable),
