@@ -97,12 +97,16 @@ const hrsOf = (r, odo) => (isNum(r.actual_hours) && +r.actual_hours > 0 ? +r.act
 
 /** per-unit figures. Planned types: every calendar day in the range counts (planned h/day each); a day with no EUR hours is breakdown.
  *  Low use is judged on the days the unit reported: under LOW x planned h a day, its standby counts as breakdown. */
-export function unitKpis(rows, from, to) {
+export const isLongDown = (u) => /long\s*down/i.test(u?.status || "");
+export function unitKpis(rows, from, to, onlyType) {
   const U = {};
   for (const r of rows) { const u = unit(r.unit_id), ty = u?.equip_type || "other", odo = ODO.has(ty), x = hrsOf(r, odo);
     const o = U[r.unit_id] ||= { ty, odo, days: {}, smr: 0, km: 0 }, d = o.days[r.eur_date] ||= { T: 0, op: 0 };
     d.T += x; if (catOf(r) === "Operating") d.op += x;
     if (odo) { if (isNum(r.km_run)) o.km += +r.km_run; } else if (isNum(r.smr_total)) o.smr += +r.smr_total; }
+  // long-down units of the planned types count even with no EUR: every calendar day is breakdown
+  for (const u of DB.live("equipment_unit")) if (u.active !== false && PLAN[u.equip_type] && isLongDown(u) && !U[u.id] && (!onlyType || u.equip_type === onlyType)) U[u.id] = { ty: u.equip_type, odo: ODO.has(u.equip_type), days: {}, smr: 0, km: 0 };
+  for (const [id, o] of Object.entries(U)) o.ld = isLongDown(unit(id));
   const ds = rows.map((r) => r.eur_date).sort(), a = from || ds[0], b = to || ds.at(-1), CAL = [];
   for (let d = a; d && d <= b; d = addDays(d, 1)) CAL.push(d);
   for (const o of Object.values(U)) {
@@ -120,7 +124,7 @@ export function unitKpis(rows, from, to) {
 }
 const sum = (L, k) => L.reduce((s, o) => s + (o[k] || 0), 0);
 const kp = (o) => ({ MA: pct(o.plan - o.bd, o.plan), UA: pct(o.opc, o.opc + o.stby), EU: o.plan != null ? pct(o.opc, o.plan) : pct(o.op, o.T) });
-const tot = (L, ty) => { const o = { ty, odo: ODO.has(ty), units: L.length, n: sum(L, "n"), T: sum(L, "T"), op: sum(L, "op"), smr: sum(L, "smr"), km: sum(L, "km"), low: L.filter((x) => x.low).length };
+const tot = (L, ty) => { const o = { ty, odo: ODO.has(ty), units: L.length, n: sum(L, "n"), T: sum(L, "T"), op: sum(L, "op"), smr: sum(L, "smr"), km: sum(L, "km"), low: L.filter((x) => x.low).length, ld: L.filter((x) => x.ld).length };
   if (PLAN[ty]) { Object.assign(o, { cal: L[0]?.cal || 0, plan: sum(L, "plan"), opc: sum(L, "opc"), stby: sum(L, "stby"), bd: sum(L, "bd"), miss: sum(L, "miss"), months: {} });
     for (const x of L) for (const [k, m] of Object.entries(x.months || {})) { const t = o.months[k] ||= { plan: 0, opc: 0, stby: 0, bd: 0 }; for (const f of ["plan", "opc", "stby", "bd"]) t[f] += m[f]; } }
   return o; };
@@ -137,8 +141,8 @@ function dashboard(root) {
   const draw = () => {
     const rows = DB.live("eur").filter((r) => !HIDE.has(tyOf(r)) && (!from.value || r.eur_date >= from.value) && (!to.value || r.eur_date <= to.value) && (!ty.value || tyOf(r) === ty.value));
     if (!rows.length) return body.replaceChildren(h("p", { class: "muted" }, "No EUR entries in this period. Record them under the EUR tab."));
-    const U = unitKpis(rows, from.value, to.value), byT = {};
-    for (const [id, o] of Object.entries(U)) if (o.n) (byT[o.ty] ||= []).push([id, o]);
+    const U = unitKpis(rows, from.value, to.value, ty.value), byT = {};
+    for (const [id, o] of Object.entries(U)) if (o.n || o.ld) (byT[o.ty] ||= []).push([id, o]);
     const keys = Object.keys(byT).sort((a, b) => (PLAN[a] ? 0 : 1) - (PLAN[b] ? 0 : 1) || a.localeCompare(b));
     const meter = (o) => (o.odo ? (o.km ? n0(o.km) + " km" : "–") : o.smr ? n2(o.smr) + " h" : "–");
     const tcols = ["Equipment type", "Units", "Unit-days", "Planned h/day", "Planned h", "Operating h", "Standby h", "Breakdown h", "MA", "UA", "EU"];
@@ -147,15 +151,15 @@ function dashboard(root) {
     const typeTable = h("div", { class: "tbl" }, h("table", { class: "rep-t small" }, h("thead", {}, h("tr", {}, tcols.map((x, i) => h("th", { class: i ? "r" : "" }, x)))),
       h("tbody", {}, keys.map((k) => h("tr", {}, trow(k).map((x, i) => td(x, i)))))));
     const block = (k) => { const L = byT[k].sort((a, b) => String(unit(a[0])?.unit_no).localeCompare(String(unit(b[0])?.unit_no), undefined, { numeric: true })), o = tot(L.map((x) => x[1]), k), K = kp(o), P = PLAN[k];
-      const sub = P ? `${o.units} unit(s) × ${n0(o.cal)} calendar days · planned ${P[0]} h/day, standby ${P[1]} h/day · ${n0(o.miss)} unit-days with no EUR hours counted as breakdown · ${o.low} low-use unit(s)` : `${o.units} unit(s) · no planning assumption yet: utilization = operating ÷ recorded hours`;
+      const sub = P ? `${o.units} unit(s) × ${n0(o.cal)} calendar days · planned ${P[0]} h/day, standby ${P[1]} h/day · ${n0(o.miss)} unit-days with no EUR hours counted as breakdown · ${o.low} low-use unit(s) · ${o.ld} long-down unit(s) (status in Master data → Equipment)` : `${o.units} unit(s) · no planning assumption yet: utilization = operating ÷ recorded hours`;
       const cards = P ? [{ label: "Planned hours", value: n0(o.plan), unit: "h", sub: `${o.units} units × ${n0(o.cal)} days × ${P[0]} h` }, { label: "Operating hours", value: n0(o.opc), unit: "h", sub: `avg ${n2(o.opc / Math.max(1, o.n))} h per day reported` },
           { label: "Standby hours", value: n0(o.stby), unit: "h" }, { label: "Breakdown hours", value: n0(o.bd), unit: "h", sub: "planned − (operating + standby)" },
           { label: "Mechanical availability", value: p0(K.MA), sub: "(planned − breakdown) ÷ planned", tone: K.MA >= 85 ? "good" : K.MA < 70 ? "bad" : "" },
           { label: "Use of availability", value: p0(K.UA), sub: "operating ÷ (operating + standby)", tone: K.UA >= 75 ? "good" : K.UA < 50 ? "bad" : "" },
           { label: "Effective utilization", value: p0(K.EU), sub: "operating ÷ planned", tone: K.EU >= 60 ? "good" : K.EU < 35 ? "bad" : "" }]
         : [{ label: "Recorded hours", value: n0(o.T), unit: "h" }, { label: "Operating hours", value: n0(o.op), unit: "h" }, { label: "Effective utilization", value: p0(K.EU), sub: "operating ÷ recorded" }];
-      const cols = P ? ["Unit", "New code", "Days reported", "Planned h", "Operating h", "Standby h", "Breakdown h", "MA", "UA", "EU", o.odo ? "KM run" : "SMR (hrs)", "Low use"] : ["Unit", "New code", "Days", "Recorded h", "Operating h", "EU", o.odo ? "KM run" : "SMR (hrs)"];
-      const r = (lab, code, x) => { const Q = kp(x); return P ? [lab, code, n0(x.n), n0(x.plan), n2(x.opc), n2(x.stby), n2(x.bd), p0(Q.MA), p0(Q.UA), p0(Q.EU), meter(x), x.low === true ? "Yes" : typeof x.low === "number" ? x.low : ""] : [lab, code, n0(x.n), n2(x.T), n2(x.op), p0(Q.EU), meter(x)]; };
+      const cols = P ? ["Unit", "New code", "Days reported", "Planned h", "Operating h", "Standby h", "Breakdown h", "MA", "UA", "EU", o.odo ? "KM run" : "SMR (hrs)", "Low use", "Long down"] : ["Unit", "New code", "Days", "Recorded h", "Operating h", "EU", o.odo ? "KM run" : "SMR (hrs)"];
+      const r = (lab, code, x) => { const Q = kp(x); return P ? [lab, code, n0(x.n), n0(x.plan), n2(x.opc), n2(x.stby), n2(x.bd), p0(Q.MA), p0(Q.UA), p0(Q.EU), meter(x), x.low === true ? "Yes" : typeof x.low === "number" ? x.low : "", x.ld === true ? "Yes" : typeof x.ld === "number" ? x.ld : ""] : [lab, code, n0(x.n), n2(x.T), n2(x.op), p0(Q.EU), meter(x)]; };
       const MK = P ? Object.keys(o.months).sort() : [], kS = [{ name: "MA", color: C[0], get: (m) => pct(m.o.plan - m.o.bd, m.o.plan) }, { name: "UA", color: C[1], get: (m) => pct(m.o.opc, m.o.opc + m.o.stby) }, { name: "EU", color: C[2], get: (m) => pct(m.o.opc, m.o.plan) }];
       const trend = P && MK.length ? panel(`${cap(k)}: monthly trend`, "Percent per calendar month (part months count only the days in the date range)", lines(MK.map((x) => ({ label: mlab(x), o: o.months[x] })), kS, "%", n0), legend(kS.map((x) => [x.color, x.name]))) : "";
       return section(cap(k), sub, null, kpiCards(cards), trend, h("div", { class: "tbl" }, h("table", { class: "rep-t small" }, h("thead", {}, h("tr", {}, cols.map((x, i) => h("th", { class: i > 1 ? "r" : "" }, x)))),
@@ -167,7 +171,7 @@ function dashboard(root) {
     body.replaceChildren(
       section("KPIs by equipment type", "Dump trucks are left out: they will be measured from their haul trips.", null, typeTable),
       ...keys.map(block),
-      section("Planning assumptions (2026 data)", `Planned hours = planned h/day × every calendar day in the date range, for each unit that reported at least once in the range. A day with no EUR hours is breakdown. Operating hours above planned count as planned. Breakdown = planned − (operating + standby). A unit averaging under ${LOW * 100}% of its planned hours on the days it reported is low use: its standby counts as breakdown.`, null, ass));
+      section("Planning assumptions (2026 data)", `Planned hours = planned h/day × every calendar day in the date range, for each unit that reported at least once in the range, plus every unit marked LONG DOWN in Master data → Equipment (reported or not). A day with no EUR hours is breakdown. Operating hours above planned count as planned. Breakdown = planned − (operating + standby). A unit averaging under ${LOW * 100}% of its planned hours on the days it reported is low use: its standby counts as breakdown.`, null, ass));
   };
   root.append(h("div", { class: "dash" }, section("Equipment dashboard", "Availability and utilization from the EUR", h("div", { class: "row" }, h("label", { class: "row" }, "From ", from), h("label", { class: "row" }, " To ", to), " ", ty), body)));
   fillTy(); draw();
