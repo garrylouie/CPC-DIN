@@ -34,13 +34,26 @@ async function signOut() {
   Auth.signOut(); await DB.wipeLocal(); localStorage.removeItem("cpcdin_uid"); location.hash = ""; login();
 }
 const route = () => { const r = (location.hash || "").slice(1); if (r === "tickets") { localStorage.setItem("cpcdin_mm_mod", "entry"); return "production"; } return ROUTES[r] ? r : "home"; };
+/** theme (light / dark) and the year the dashboards show: kept on this device */
+export const theme = () => localStorage.getItem("cpcdin_theme") || "dark";
+const setTheme = (t) => { localStorage.setItem("cpcdin_theme", t); document.documentElement.dataset.theme = t; document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "dark" ? "#081428" : "#e9eefb"); };
+setTheme(theme());
+const yearsAvail = () => { const now = new Date().getFullYear(), ys = new Set([now, now + 1]);
+  for (const [t, f] of [["fuel_txn", "txn_date"], ["eur", "eur_date"], ["mpd_production", "period"], ["trip_ticket", "prod_date"]]) for (const r of DB.live(t)) { const y = +String(r[f] || "").slice(0, 4); if (y > 2000) ys.add(y); }
+  return [...ys].sort().slice(-3); };
 function shell() {
-  const main = h("main", { id: "main" }), dot = h("button", { class: "sync", onclick: () => go("more") }), head = h("header", {}, h("b", {}, "CPC-DIN"), h("span", { class: "sub" }, "Mine Production"), dot);
-  const nav = h("nav", {}, NAV.map((k) => h("button", { "data-r": k, onclick: () => go(k) }, ROUTES[k][0])));
-  const draw = () => { main.replaceChildren(); const r = route(); ROUTES[r][1](main, go, signOut); nav.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.r === (UNDER[r] || r))); main.scrollTop = 0; };
+  const main = h("main", { id: "main" }), dot = h("button", { class: "sync", onclick: () => go("more") });
+  const top = h("div", { class: "pills topnav" }, NAV.map((k) => h("button", { "data-r": k, onclick: () => go(k) }, ROUTES[k][0])));
+  const yrs = h("div", { class: "years" }), thm = h("div", { class: "themes" });
+  const drawYears = () => { const cur = String(localStorage.getItem("cpcdin_year") || new Date().getFullYear() - (new Date().getMonth() < 2 ? 1 : 0));
+    yrs.replaceChildren(...yearsAvail().map((y) => h("button", { class: String(y) === cur ? "on" : "", title: "Show this year on the dashboards", onclick: () => { localStorage.setItem("cpcdin_year", y); drawYears(); dispatchEvent(new CustomEvent("cpc:year", { detail: String(y) })); } }, String(y)))); };
+  const drawTheme = () => thm.replaceChildren(...[["dark", "\u263E", "Dark"], ["light", "\u2600", "Light"]].map(([k, ic, t]) => h("button", { class: theme() === k ? "on" : "", title: t + " theme", onclick: () => { setTheme(k); drawTheme(); } }, ic)));
+  const head = h("header", { class: "top" }, h("div", { class: "brand" }, h("img", { src: "icons/icon-192.png", alt: "" }), h("span", {}, "CPC-DIN"), h("span", { class: "sub" }, "Dinagat Operations")), top, h("span", { class: "grow" }), yrs, thm, dot);
+  const nav = h("nav", { class: "bottom" }, NAV.map((k) => h("button", { "data-r": k, onclick: () => go(k) }, ROUTES[k][0])));
+  const draw = () => { main.replaceChildren(); const r = route(); ROUTES[r][1](main, go, signOut); for (const b of [...nav.querySelectorAll("button"), ...top.querySelectorAll("button")]) b.classList.toggle("on", b.dataset.r === (UNDER[r] || r)); main.scrollTop = 0; drawYears(); };
   const st = () => { const s = Sync.status; dot.textContent = !navigator.onLine ? "Offline" : s.error ? "Sync problem" : s.failed ? `${s.failed} refused` : s.busy ? "Syncing…" : s.pending ? `${s.pending} waiting` : "Synced"; dot.className = "sync " + (s.error || s.failed ? "bad" : s.pending || !navigator.onLine ? "warn" : "ok"); };
   Sync.onStatus(st); addEventListener("online", st); addEventListener("offline", st); st();
-  window.go = go; screen(head, main, nav, h("footer", {}, "v" + VERSION)); addEventListener("hashchange", draw); draw();
+  window.go = go; screen(head, main, nav, h("footer", {}, "v" + VERSION)); addEventListener("hashchange", draw); drawTheme(); draw();
 }
 const go = (r) => { if (route() === r && location.hash === "#" + r) return location.reload(); location.hash = r; };
 async function boot() {

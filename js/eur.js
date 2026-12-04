@@ -5,7 +5,7 @@ import { listView } from "./list.js";
 import { formSheet } from "./forms.js";
 import { span, shiftSpan, fmtT, fmtD, ODO_T, isFlex } from "./rules.js";
 import { today, n0, n2, cap, isNum } from "./util.js";
-import { C, bars, lines, panel, legend, kpiCards, section } from "./prodcharts.js";
+import { C, bars, lines, panel, panelT, seg, legend, kpiCards, section, yearNow, onYear, monthRange, monthLabel, pickbar } from "./prodcharts.js";
 
 const pref = (k, d) => localStorage.getItem("cpcdin_" + k) || d, setPref = (k, v) => localStorage.setItem("cpcdin_" + k, v);
 /** units read by odometer (km); the rest by hour meter (SMR) */
@@ -133,7 +133,11 @@ const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct
 
 function dashboard(root) {
   const last = DB.live("eur").reduce((m, r) => (r.eur_date > m ? r.eur_date : m), "") || today(), t = last < today() ? last : today();
-  const from = h("input", { type: "date", value: pref("eurd_from", addDays(t, -29)) }), to = h("input", { type: "date", value: pref("eurd_to", t) });
+  const Y0 = yearNow(), season = (y) => [`${y}-${SEASON[0]}-01`, `${y}-${SEASON[1]}-31`];
+  const from = h("input", { type: "date", value: pref("eurd_from", season(Y0)[0]) }), to = h("input", { type: "date", value: pref("eurd_to", season(Y0)[1]) });
+  let pickM = "", view = pref("eurd_view", "EU");   // a month picked on a trend chart; the KPI shown on the type chart
+  const setRange = (a, b) => { from.value = a; to.value = b; setPref("eurd_from", a); setPref("eurd_to", b); };
+  onYear(root, (y) => { pickM = ""; setRange(...season(y)); draw(); });
   const tyOf = (r) => unit(r.unit_id)?.equip_type, types = () => [...new Set(DB.live("eur").map(tyOf).filter((x) => x && !HIDE.has(x)))].sort();
   const ty = h("select", {}), body = h("div", {});
   const fillTy = () => { const v = pref("eurd_type", ""); ty.replaceChildren(h("option", { value: "" }, "All types"), ...types().map((x) => h("option", { value: x, selected: x === v }, cap(x)))); };
@@ -154,6 +158,11 @@ function dashboard(root) {
     const tcols = ["Equipment type", "Units", "Unit-days", "Planned h/day", "Planned h", "Operating h", "Standby h", "Breakdown h", "MA", "UA", "EU"];
     const trow = (k) => { const o = tot(byT[k].map((x) => x[1]), k), K = kp(o), P = PLAN[k];
       return [cap(k), o.units, n0(o.n), P ? `${P[0]} (+${P[1]} standby)` : "–", P ? n0(o.plan) : "–", n0(P ? o.opc : o.op), P ? n0(o.stby) : "–", P ? n0(o.bd) : "–", P ? p0(K.MA) : "–", P ? p0(K.UA) : "–", p0(K.EU)]; };
+    const pickMonth = (k) => { if (pickM === k) { pickM = ""; setRange(...season(k.slice(0, 4))); } else { pickM = k; setRange(...monthRange(k)); } draw(); };
+    const pickType = (k) => { ty.value = ty.value === k ? "" : k; setPref("eurd_type", ty.value); draw(); };
+    const VK = { MA: (K) => K.MA, UA: (K) => K.UA, EU: (K) => K.EU }, TK = keys.filter((k) => PLAN[k] || view === "EU");
+    const typeChart = panelT("KPIs by type", "Click a type to filter the page", seg([["MA", "MA"], ["UA", "UA"], ["EU", "EU"]], view, (v) => { view = v; setPref("eurd_view", v); draw(); }),
+      bars(TK.map((k) => ({ label: cap(k).replace(/ /g, "\u00a0"), k, o: tot(byT[k].map((x) => x[1]), k) })), [{ name: view, color: C[0], get: (m) => VK[view](kp(m.o)) }], "%", (x) => p0(x), null, { onPick: (m) => pickType(m.k), isPicked: (m) => ty.value === m.k }));
     const typeTable = h("div", { class: "tbl" }, h("table", { class: "rep-t small" }, h("thead", {}, h("tr", {}, tcols.map((x, i) => h("th", { class: i ? "r" : "" }, x)))),
       h("tbody", {}, keys.map((k) => h("tr", {}, trow(k).map((x, i) => td(x, i)))))));
     const block = (k) => { const L = byT[k].sort((a, b) => String(unit(a[0])?.unit_no).localeCompare(String(unit(b[0])?.unit_no), undefined, { numeric: true })), o = tot(L.map((x) => x[1]), k), K = kp(o), P = PLAN[k];
@@ -167,7 +176,10 @@ function dashboard(root) {
       const cols = P ? ["Unit", "New code", "Days reported", "Planned h", "Operating h", "Standby h", "Breakdown h", "MA", "UA", "EU", o.odo ? "KM run" : "SMR (hrs)", "Low use", "Long down"] : ["Unit", "New code", "Days", "Recorded h", "Operating h", "EU", o.odo ? "KM run" : "SMR (hrs)"];
       const r = (lab, code, x) => { const Q = kp(x); return P ? [lab, code, n0(x.n), n0(x.plan), n2(x.opc), n2(x.stby), n2(x.bd), p0(Q.MA), p0(Q.UA), p0(Q.EU), meter(x), x.low === true ? "Yes" : typeof x.low === "number" ? x.low : "", x.ld === true ? "Yes" : typeof x.ld === "number" ? x.ld : ""] : [lab, code, n0(x.n), n2(x.T), n2(x.op), p0(Q.EU), meter(x)]; };
       const SO = P ? seasonOf(k) : {}, MK = P ? SM : [], kS = [{ name: "MA", color: C[0], get: (m) => pct(m.o.plan - m.o.bd, m.o.plan) }, { name: "UA", color: C[1], get: (m) => pct(m.o.opc, m.o.opc + m.o.stby) }, { name: "EU", color: C[2], get: (m) => pct(m.o.opc, m.o.plan) }];
-      const trend = P && MK.length ? panel(`${cap(k)}: monthly trend`, `Percent per calendar month, operating season ${mlab(SM[0])} – ${mlab(SM.at(-1))} (not limited by the date range above)`, lines(MK.map((x) => ({ label: mlab(x), o: SO[x] || { plan: 0, opc: 0, stby: 0, bd: 0 } })), kS, "%", n0), legend(kS.map((x) => [x.color, x.name]))) : "";
+      const tv = pref("eurd_tv_" + k, "All"), kSv = tv === "All" ? kS : kS.filter((x) => x.name === tv);
+      const trend = P && MK.length ? panelT(`${cap(k)}: monthly trend`, `Operating season ${mlab(SM[0])} – ${mlab(SM.at(-1))}. Click a month to show only that month; click again to clear.`,
+        seg([["All", "All"], ["MA", "MA"], ["UA", "UA"], ["EU", "EU"]], tv, (v) => { setPref("eurd_tv_" + k, v); draw(); }),
+        lines(MK.map((x) => ({ label: mlab(x), k: x, o: SO[x] || { plan: 0, opc: 0, stby: 0, bd: 0 } })), kSv, "%", n0, { onPick: (m) => pickMonth(m.k), isPicked: (m) => !pickM || pickM === m.k }), legend(kSv.map((x) => [x.color, x.name]))) : "";
       return section(cap(k), sub, null, kpiCards(cards), trend, h("div", { class: "tbl" }, h("table", { class: "rep-t small" }, h("thead", {}, h("tr", {}, cols.map((x, i) => h("th", { class: i > 1 ? "r" : "" }, x)))),
         h("tbody", {}, L.map(([id, x]) => h("tr", {}, r(unit(id)?.unit_no || "?", unit(id)?.new_code || "", x).map((y, i) => td(y, i, 1))))),
         h("tfoot", {}, h("tr", {}, r(`All ${cap(k)}`, "", o).map((y, i) => h("td", { class: i > 1 ? "r" : "" }, h("b", {}, y))))))));
@@ -175,7 +187,8 @@ function dashboard(root) {
     const ass = h("div", { class: "tbl" }, h("table", { class: "rep-t small" }, h("thead", {}, h("tr", {}, ["Equipment type", "Planned operating h/day", "Standby h/day"].map((x, i) => h("th", { class: i ? "r" : "" }, x)))),
       h("tbody", {}, Object.entries(PLAN).map(([k, [p, sb]]) => h("tr", {}, [cap(k), p, sb].map((x, i) => td(x, i)))))));
     body.replaceChildren(
-      section("KPIs by equipment type", "Dump trucks are left out: they will be measured from their haul trips.", null, typeTable),
+      pickbar([pickM && [monthLabel(pickM), () => pickMonth(pickM)], ty.value && [cap(ty.value), () => pickType(ty.value)]]),
+      section("KPIs by equipment type", "Dump trucks are left out: they will be measured from their haul trips.", null, h("div", { class: "cgrid" }, typeChart), typeTable),
       ...keys.map(block),
       section("Planning assumptions (2026 data)", `Planned hours = planned h/day × every calendar day in the date range, for each unit that reported at least once in the range, plus every unit marked LONG DOWN in Master data → Equipment (reported or not). A day with no EUR hours is breakdown. Operating hours above planned count as planned. Breakdown = planned − (operating + standby). A unit averaging under ${LOW * 100}% of its planned hours on the days it reported is low use: its standby counts as breakdown.`, null, ass));
   };

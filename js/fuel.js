@@ -4,7 +4,7 @@ import { h, card, btn } from "./ui.js";
 import { listView } from "./list.js";
 import { formSheet } from "./forms.js";
 import { today, n0, n2, isNum } from "./util.js";
-import { kpiCards, section, panel, bars, lines, legend, C } from "./prodcharts.js";
+import { kpiCards, section, panel, panelT, seg, donut, bars, lines, legend, C, yearNow, onYear, monthRange, monthLabel, pickbar } from "./prodcharts.js";
 import { ODO } from "./eur.js";
 
 const pref = (k, d) => localStorage.getItem("cpcdin_" + k) || d, setPref = (k, v) => localStorage.setItem("cpcdin_" + k, v);
@@ -102,14 +102,20 @@ export function groupOf(r) {
 function dashboard(root) {
   const all = () => DB.live("fuel_txn");
   const last = all().reduce((m, r) => (r.txn_date > m ? r.txn_date : m), "") || today();
-  const from = h("input", { type: "date", value: pref("fueld_from", last.slice(0, 4) + "-01-01") }), to = h("input", { type: "date", value: pref("fueld_to", last) });
+  const Y0 = yearNow(), yr = (y) => [`${y}-01-01`, `${y}-12-31`];
+  const from = h("input", { type: "date", value: pref("fueld_from", yr(Y0)[0]) }), to = h("input", { type: "date", value: pref("fueld_to", yr(Y0)[1]) });
   const grp = h("select", {}), body = h("div", {});
+  let pickM = "", view = pref("fueld_view", "l");   // month picked on a chart; measure on the type chart (l litres, c cost, u litres per unit)
+  const setRange = (a, b) => { from.value = a; to.value = b; setPref("fueld_from", a); setPref("fueld_to", b); };
+  const pickMonth = (k) => { if (pickM === k) { pickM = ""; setRange(...yr(k.slice(0, 4))); } else { pickM = k; setRange(...monthRange(k)); } draw(); };
+  const pickType = (g) => { grp.value = grp.value === g ? "" : g; setPref("fueld_grp", grp.value); draw(); };
+  onYear(root, (y) => { pickM = ""; setRange(...yr(y)); draw(); });
   const tbl = (cols, rows, right = 1, foot) => h("div", { class: "tbl" }, h("table", { class: "rep-t small" }, h("thead", {}, h("tr", {}, cols.map((x, i) => h("th", { class: i >= right ? "r" : "" }, x)))),
     h("tbody", {}, rows.map((r) => h("tr", {}, r.map((x, i) => h("td", { class: i >= right ? "r" : "" }, x))))), foot ? h("tfoot", {}, h("tr", {}, foot.map((x, i) => h("td", { class: i >= right ? "r" : "" }, h("b", {}, x))))) : ""));
   const draw = () => {
     const A = all(), F = fifo(A), inR = (r) => (!from.value || r.txn_date >= from.value) && (!to.value || r.txn_date <= to.value);
     const ISS = A.filter((r) => isUse(r) && inR(r));
-    const groups = [...new Set(ISS.map(groupOf))].sort(), g0 = pref("fueld_grp", "");
+    const groups = [...new Set(ISS.map(groupOf))].sort(), g0 = grp.value || pref("fueld_grp", "");
     grp.replaceChildren(h("option", { value: "" }, "All types"), ...groups.map((x) => h("option", { value: x, selected: x === g0 }, x)));
     const R = ISS.filter((r) => !grp.value || groupOf(r) === grp.value);
     if (!R.length) return body.replaceChildren(h("p", { class: "muted" }, "No fuel issued in this period."));
@@ -130,9 +136,18 @@ function dashboard(root) {
       if (km[k] > 0) { o.k = km[k]; o.kl = o.l; g.k += km[k]; g.kl += o.l; tot.k += km[k]; tot.kl += o.l; } }
     const lph = (o) => (o.h > 0 ? n2(o.hl / o.h) : "–"), kpl = (o) => (o.kl > 0 ? n2(o.k / o.kl) : "–");
     const G = Object.entries(byG).sort((a, b) => b[1].l - a[1].l), MS = Object.keys(byM).sort(), mlab = (k) => `${MON[+k.slice(5) - 1]} ${k.slice(2, 4)}`;
-    const top = G.slice(0, 6).map(([k]) => k), colors = [C[0], C[1], C[2], "#8e44ad", "#c0392b", "#7f8c8d"];
-    const trendS = top.map((g, i) => ({ name: g, color: colors[i], get: (m) => byGM[g]?.[m.k]?.l || 0 }));
+    const top = G.slice(0, 6).map(([k]) => k), colors = C;
+    const YG = {}; for (const r of A.filter((r) => isUse(r) && r.txn_date.startsWith((from.value || today()).slice(0, 4)) && (!grp.value || groupOf(r) === grp.value))) { const g = groupOf(r), k = r.txn_date.slice(0, 7); (YG[g] ||= {})[k] = (YG[g][k] || 0) + (+r.liters || 0); }
+    const trendS = top.map((g, i) => ({ name: g, color: colors[i], get: (m) => YG[g]?.[m.k] || 0 }));
     const units = Object.entries(byU).sort((a, b) => b[1].l - a[1].l), nm = (k, o) => takerOf(o.r) || k;
+    // month charts show the whole year (so a picked month can be cleared from the chart)
+    const Y = (from.value || today()).slice(0, 4), YM = {};
+    for (const r of A.filter((r) => isUse(r) && r.txn_date.startsWith(Y) && (!grp.value || groupOf(r) === grp.value))) { const o = YM[r.txn_date.slice(0, 7)] ||= { l: 0, c: 0 }; o.l += +r.liters || 0; o.c += F.cost[r.id]?.cost || 0; }
+    const YMS = Object.keys(YM).sort(), mOpt = { onPick: (m) => pickMonth(m.k), isPicked: (m) => !pickM || pickM === m.k };
+    const VV = { l: [(o) => o.l, "L", "Litres"], c: [(o) => o.c, "PHP", "FIFO cost"], u: [(o) => o.l / o.units.size, "L/unit", "Litres per unit"] }, [vf, vu] = VV[view];
+    const pal = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c5)", "var(--c6)"];
+    const dItems = G.slice(0, 5).map(([k, o], i) => ({ key: k, label: k, value: o.l, color: pal[i] }));
+    if (G.length > 5) dItems.push({ key: "", label: "Other types", value: G.slice(5).reduce((a, [, o]) => a + o.l, 0), color: pal[5] });
     body.replaceChildren(
       kpiCards([{ label: "Fuel issued", value: n0(tot.l), unit: "L", sub: `${n0(tot.units.size)} units / users · ${n0(tot.n)} issuances` },
         { label: "FIFO cost", value: peso(tot.c), sub: `${n2(tot.c / tot.l)} PHP/L` },
@@ -140,11 +155,14 @@ function dashboard(root) {
         { label: "Fuel rate (EUR hours)", value: lph(tot), unit: "L/h", sub: tot.h ? `${n0(tot.hl)} L over ${n0(tot.h)} h, units with EUR` : "no EUR hours in the period" },
         tot.k ? { label: "Distance per litre", value: kpl(tot), unit: "km/L", sub: `${n0(tot.k)} km, odometer units with EUR` } : null,
         { label: "Top type", value: G[0][0], sub: `${n0(G[0][1].l)} L · ${Math.round((G[0][1].l / tot.l) * 100)}% of issued` }]),
+      pickbar([pickM && [monthLabel(pickM), () => pickMonth(pickM)], grp.value && [grp.value, () => pickType(grp.value)]]),
       h("div", { class: "cgrid" },
-        panel("Fuel by equipment type", "Litres issued in the period", bars(G.map(([k, o]) => ({ label: k, o })), [{ name: "Litres", color: C[0], get: (m) => m.o.l }], "L")),
-        panel("Monthly consumption", "Litres issued per month", bars(MS.map((k) => ({ label: mlab(k), o: byM[k] })), [{ name: "Litres", color: C[0], get: (m) => m.o.l }], "L")),
-        panel("Monthly trend by type", "Top types, litres per month", lines(MS.map((k) => ({ label: mlab(k), k })), trendS, "L"), legend(trendS.map((x) => [x.color, x.name]))),
-        panel("Monthly FIFO cost", "PHP per month", bars(MS.map((k) => ({ label: mlab(k), o: byM[k] })), [{ name: "Cost", color: C[1], get: (m) => m.o.c / 1000 }], "k PHP"))),
+        panelT("Fuel by equipment type", "Click a bar to filter the page to that type", seg([["l", "Litres"], ["c", "Cost"], ["u", "Per unit"]], view, (v) => { view = v; setPref("fueld_view", v); draw(); }),
+          bars([...G.slice(0, 8).map(([k, o]) => ({ label: k.length > 10 ? k.slice(0, 9) + "\u2026" : k, k, o })), ...(G.length > 8 ? [{ label: "Others", k: "", o: G.slice(8).reduce((a, [, o]) => ({ l: a.l + o.l, c: a.c + o.c, units: new Set([...a.units, ...o.units]) }), { l: 0, c: 0, units: new Set() }) }] : [])], [{ name: VV[view][2], color: C[0], get: (m) => vf(m.o) }], vu, n0, null, { onPick: (m) => m.k && pickType(m.k), isPicked: (m) => grp.value === m.k })),
+        panel("Share of fuel issued", "Litres by type; click a slice to filter", donut(dItems, n0(tot.l / 1000) + "k", "litres", n0, { onPick: (x) => x.key && pickType(x.key), isPicked: (x) => grp.value === x.key })),
+        panelT(`Monthly consumption, ${Y}`, "Click a month to filter; click again to clear", seg([["l", "Litres"], ["c", "Cost"]], view === "c" ? "c" : "l", (v) => { view = v; setPref("fueld_view", v); draw(); }),
+          bars(YMS.map((k) => ({ label: monthLabel(k).slice(0, 3), k, o: YM[k] })), [{ name: view === "c" ? "FIFO cost" : "Litres", color: C[1], get: (m) => (view === "c" ? m.o.c : m.o.l) }], view === "c" ? "PHP" : "L", n0, null, mOpt)),
+        panel("Monthly trend by type", "Top types, litres per month; click a month to filter", lines(YMS.map((k) => ({ label: mlab(k), k })), trendS, "L", n0, mOpt), legend(trendS.map((x) => [x.color, x.name])))),
       section("Consumption by equipment type", "L/h uses EUR hours (actual, or SMR for hour-meter units); km/L uses the EUR KM run. Only units with both fuel and EUR in the period count toward the rates.", null,
         tbl(["Type", "Units / users", "Issuances", "Litres", "% of issued", "FIFO cost", "PHP/L", "L per unit", "L/h", "km/L"],
           G.map(([k, o]) => [k, o.units.size, n0(o.n), n0(o.l), Math.round((o.l / tot.l) * 100) + "%", peso(o.c), n2(o.c / o.l), n0(o.l / o.units.size), lph(o), kpl(o)]), 1,
