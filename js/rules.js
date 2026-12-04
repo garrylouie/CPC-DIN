@@ -51,7 +51,7 @@ export const routeFor = (v) => {
   return DB.live("haul_route").find((r) => r.active !== false && lc(r.activity) === lc(act.name) && lc(r.source) === lc(src.name) && lc(r.destination) === lc(dst.name) && (!r.material || !mat || lc(r.material) === lc(mat.name))) || null;
 };
 /** fields the app fills in on a form (shown, not typed) */
-export const AUTO = { trip_ticket: ["booklet_id", "shift_type_id", "wmt", "haul_route_id", "late_receipt", "encoded_by"], bh_shift_log: ["hours"], eur: ["smr_total", "actual_hours", "source"] };
+export const AUTO = { trip_ticket: ["booklet_id", "shift_type_id", "wmt", "haul_route_id", "late_receipt", "encoded_by"], bh_shift_log: ["hours"], eur: ["smr_total", "km_run", "actual_hours", "source"] };
 const takes = (p, mat) => { const m = String(p.materials || "").split(",").map(lc).filter(Boolean); return !m.length || !mat || m.includes(lc(mat.name)); };
 /** choices that depend on other fields of the same form */
 export function depFilter(t, f, v) {
@@ -64,7 +64,7 @@ export function depFilter(t, f, v) {
     if (f === "class_id" && (v.material_type_id || mat)) { const ty = DB.get("material_type", v.material_type_id); return (r) => (ty ? lc(r.material) === lc(ty.name) : mat && lc(mat.name) === "waste" ? lc(r.material) === "waste" : lc(r.material) !== "waste"); }
   }
   if (t === "bh_shift_log" && f === "shift_id") { const st = shiftTypeOn(v.log_date); if (st) return (r) => r.shift_type_id === st; }
-  if (t === "eur" && f === "shift_id") { const st = shiftTypeOn(v.eur_date); if (st) return (r) => r.shift_type_id === st; }
+  if (t === "eur" && f === "shift_id") { const st = shiftTypeOn(v.eur_date); if (st) return (r) => r.shift_type_id === st || isFlexType(r.shift_type_id); }
   return null;
 }
 
@@ -98,7 +98,9 @@ export function derive(t, v) {
   }
   if (t === "bh_shift_log" && isNum(o.hm_start) && isNum(o.hm_end) && +o.hm_end >= +o.hm_start) o.hours = Math.round((o.hm_end - o.hm_start) * 100) / 100;
   if (t === "eur") { const keep = !empty(o.source);   // imported rows keep the workbook's totals where readings or times are missing
-    if (isNum(o.smr_start) && isNum(o.smr_end) && +o.smr_end >= +o.smr_start) o.smr_total = Math.round((o.smr_end - o.smr_start) * 100) / 100; else if (!keep) o.smr_total = null;
+    const odo = ODO_T.has(DB.get("equipment_unit", o.unit_id)?.equip_type);   // odometer units give Total KM run, hour-meter units Total SMR (hrs)
+    const dm = isNum(o.smr_start) && isNum(o.smr_end) && +o.smr_end >= +o.smr_start ? Math.round((o.smr_end - o.smr_start) * 100) / 100 : null;
+    if (dm !== null) { o.smr_total = odo ? null : dm; o.km_run = odo ? dm : null; } else if (!keep) { o.smr_total = null; o.km_run = null; }
     const sp = span(o); if (sp) o.actual_hours = Math.round(((sp[1] - sp[0]) / 3600e3) * 100) / 100; else if (!keep) o.actual_hours = null;
     if (empty(o.location) && o.unit_id) { const p = DB.live("eur").filter((r) => r.unit_id === o.unit_id && r.id !== o.id && r.location).sort((a, b) => (span(b)?.[0] || 0) - (span(a)?.[0] || 0))[0]; if (p) o.location = p.location; } }
   if (t === "haul_route" && !empty(o.source) && !empty(o.destination)) o.route = `${o.source} \u2192 ${o.destination}` + (o.activity === "Compositing" ? " (compositing)" : "");
@@ -213,6 +215,11 @@ export function check(t, v, self) {
 }
 
 // ---- EUR: times are hh:mm on the shift's date; a night shift's hours after midnight fall on the next day
+/** units read by odometer (km); the rest by hour meter (SMR, hours) */
+export const ODO_T = new Set(["dump_truck", "service_vehicle", "motorcycle", "fuel_truck", "water_truck", "boom_truck", "hauling_vehicle"]);
+/** the Flexible shift type has no fixed window: early-in and other irregular work */
+export const isFlexType = (id) => /^flexible$/i.test(DB.get("shift_type", id)?.name || "");
+export const isFlex = (shiftId) => isFlexType(DB.get("shift_slot", shiftId)?.shift_type_id);
 export const HM = /^([01]?\d|2[0-3]):[0-5]\d$/;
 const mins = (x) => { const [a, b] = String(x).split(":"); return +a * 60 + +b; };
 const at = (d, m) => Date.parse(d + "T00:00:00Z") + m * 60e3;

@@ -5463,7 +5463,12 @@ export const SCHEMA = {
    {
     "n": "smr_total",
     "t": "num",
-    "l": "Total time (SMR)"
+    "l": "Total SMR (hrs)"
+   },
+   {
+    "n": "km_run",
+    "t": "num",
+    "l": "Total KM run"
    },
    {
     "n": "actual_hours",
@@ -5501,6 +5506,7 @@ export const SCHEMA = {
    "smr_end",
    "time_end",
    "smr_total",
+   "km_run",
    "actual_hours",
    "operator"
   ],
