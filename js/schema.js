@@ -82,8 +82,13 @@ export const SCHEMA = {
    {
     "n": "unit_no",
     "t": "text",
-    "l": "Unit no.",
+    "l": "Asset number (old code)",
     "req": true
+   },
+   {
+    "n": "new_code",
+    "t": "text",
+    "l": "New code"
    },
    {
     "n": "equip_type",
@@ -93,9 +98,18 @@ export const SCHEMA = {
     "opts": [
      "dump_truck",
      "excavator",
+     "loader",
      "dozer",
      "grader",
-     "loader",
+     "road_compactor",
+     "service_vehicle",
+     "generator_set",
+     "welding_generator",
+     "fuel_truck",
+     "water_truck",
+     "boom_truck",
+     "hauling_vehicle",
+     "motorcycle",
      "other"
     ]
    },
@@ -110,27 +124,39 @@ export const SCHEMA = {
     "l": "Model"
    },
    {
-    "n": "rated_payload_t",
-    "t": "num",
-    "l": "Rated payload (t)",
-    "min": 0
+    "n": "vehicle_model",
+    "t": "text",
+    "l": "Vehicle model"
+   },
+   {
+    "n": "engine_model",
+    "t": "text",
+    "l": "Engine model"
    },
    {
     "n": "serial_no",
     "t": "text",
-    "l": "Serial / chassis"
+    "l": "Serial no."
    },
    {
-    "n": "year",
-    "t": "int",
-    "l": "Year",
-    "min": 1950,
-    "max": 2100
+    "n": "vin",
+    "t": "text",
+    "l": "VIN"
+   },
+   {
+    "n": "chassis_no",
+    "t": "text",
+    "l": "Chassis no."
    },
    {
     "n": "location",
     "t": "text",
     "l": "Location"
+   },
+   {
+    "n": "status",
+    "t": "text",
+    "l": "Status"
    },
    {
     "n": "active",
@@ -145,12 +171,17 @@ export const SCHEMA = {
   ],
   "cols": [
    "unit_no",
+   "new_code",
    "equip_type",
    "make",
    "model",
-   "year",
+   "vehicle_model",
+   "engine_model",
+   "serial_no",
+   "vin",
+   "chassis_no",
    "location",
-   "active"
+   "status"
   ],
   "group": "EMD",
   "where": null,
@@ -5288,6 +5319,150 @@ export const SCHEMA = {
    "hm_start",
    "hm_end",
    "hours"
+  ],
+  "group": "EMD",
+  "where": null,
+  "order": null
+ },
+ "eur_activity": {
+  "title": "EUR activities",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Activity",
+    "req": true
+   },
+   {
+    "n": "category",
+    "t": "sel",
+    "l": "Category",
+    "req": true,
+    "opts": [
+     "Operating",
+     "Standby",
+     "Delay",
+     "Down"
+    ],
+    "d": "Operating"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [
+   "name"
+  ],
+  "cols": [
+   "name",
+   "category",
+   "remarks",
+   "active"
+  ],
+  "group": "EMD",
+  "where": null,
+  "order": null
+ },
+ "eur": {
+  "title": "Equipment utilization (EUR)",
+  "fields": [
+   {
+    "n": "eur_date",
+    "t": "date",
+    "l": "Date",
+    "req": true
+   },
+   {
+    "n": "shift_id",
+    "t": "ref",
+    "l": "Shift",
+    "req": true,
+    "ref": "shift_slot"
+   },
+   {
+    "n": "unit_id",
+    "t": "ref",
+    "l": "Equipment",
+    "req": true,
+    "ref": "equipment_unit"
+   },
+   {
+    "n": "activity_id",
+    "t": "ref",
+    "l": "Activity",
+    "req": true,
+    "ref": "eur_activity"
+   },
+   {
+    "n": "location",
+    "t": "text",
+    "l": "Location"
+   },
+   {
+    "n": "smr_start",
+    "t": "num",
+    "l": "SMR / OMR start",
+    "req": true,
+    "min": 0
+   },
+   {
+    "n": "time_start",
+    "t": "text",
+    "l": "Time start (hh:mm)",
+    "req": true
+   },
+   {
+    "n": "smr_end",
+    "t": "num",
+    "l": "SMR / OMR end",
+    "req": true,
+    "min": 0
+   },
+   {
+    "n": "time_end",
+    "t": "text",
+    "l": "Time end (hh:mm)",
+    "req": true
+   },
+   {
+    "n": "smr_total",
+    "t": "num",
+    "l": "Total time (SMR)"
+   },
+   {
+    "n": "actual_hours",
+    "t": "num",
+    "l": "Total time (actual)"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "eur_date",
+  "uniq": [],
+  "cols": [
+   "eur_date",
+   "shift_id",
+   "unit_id",
+   "activity_id",
+   "location",
+   "smr_start",
+   "time_start",
+   "smr_end",
+   "time_end",
+   "smr_total",
+   "actual_hours"
   ],
   "group": "EMD",
   "where": null,

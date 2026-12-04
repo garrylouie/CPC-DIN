@@ -58,7 +58,7 @@ export function bars(M, series, unit, fmt = n0, ref = null) {
 }
 
 /** lines: series = [{ name, color, get(month) -> number or NaN }] */
-function lines(M, series, unit, fmt = n0) {
+export function lines(M, series, unit, fmt = n0) {
   const W = 640, H = 240, L = 48, B = 26, T = 10, R = 70, pw = W - L - R, ph = H - T - B;
   const vals = M.flatMap((m) => series.map((s) => s.get(m))).filter(isFinite), max = nice(Math.max(0.01, ...vals) / 4) * 4, y = (v) => T + ph - (v / max) * ph;
   const x = (i) => L + (M.length < 2 ? pw / 2 : (pw * i) / (M.length - 1));
