@@ -2759,7 +2759,7 @@ export const SCHEMA = {
   "order": null
  },
  "fuel_tank": {
-  "title": "Fuel tank",
+  "title": "Fuel depots and tankers",
   "fields": [
    {
     "n": "name",
@@ -5511,6 +5511,263 @@ export const SCHEMA = {
    "operator"
   ],
   "group": "EMD",
+  "where": null,
+  "order": null
+ },
+ "fuel_supplier": {
+  "title": "Fuel suppliers",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Supplier",
+    "req": true
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [
+   "name"
+  ],
+  "cols": [
+   "name",
+   "remarks",
+   "active"
+  ],
+  "group": "SCM",
+  "where": null,
+  "order": null
+ },
+ "fuel_consumer": {
+  "title": "Other fuel users",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Name / code",
+    "req": true
+   },
+   {
+    "n": "kind",
+    "t": "sel",
+    "l": "Kind",
+    "req": true,
+    "opts": [
+     "CPC auxiliary",
+     "Third-party vessel",
+     "Contractor / company",
+     "Rental vehicle",
+     "Unregistered equipment code",
+     "Other"
+    ],
+    "d": "Other"
+   },
+   {
+    "n": "description",
+    "t": "text",
+    "l": "Description"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   }
+  ],
+  "label": "name",
+  "uniq": [
+   "name"
+  ],
+  "cols": [
+   "name",
+   "kind",
+   "description",
+   "active"
+  ],
+  "group": "SCM",
+  "where": null,
+  "order": null
+ },
+ "fuel_txn": {
+  "title": "Fuel transactions",
+  "fields": [
+   {
+    "n": "txn_date",
+    "t": "date",
+    "l": "Date",
+    "req": true
+   },
+   {
+    "n": "txn_type",
+    "t": "sel",
+    "l": "Transaction",
+    "req": true,
+    "opts": [
+     "Beginning",
+     "Delivery",
+     "Transfer",
+     "Issuance",
+     "External issuance",
+     "Borrowed",
+     "Returned (payment)",
+     "Adjustment"
+    ],
+    "d": "Issuance"
+   },
+   {
+    "n": "txn_time",
+    "t": "text",
+    "l": "Time (hh:mm)"
+   },
+   {
+    "n": "depot_id",
+    "t": "ref",
+    "l": "Depot",
+    "ref": "fuel_tank"
+   },
+   {
+    "n": "to_depot_id",
+    "t": "ref",
+    "l": "To depot",
+    "ref": "fuel_tank"
+   },
+   {
+    "n": "supplier_id",
+    "t": "ref",
+    "l": "Supplier",
+    "ref": "fuel_supplier"
+   },
+   {
+    "n": "unit_id",
+    "t": "ref",
+    "l": "Equipment",
+    "ref": "equipment_unit"
+   },
+   {
+    "n": "craft_id",
+    "t": "ref",
+    "l": "Sea craft",
+    "ref": "craft"
+   },
+   {
+    "n": "consumer_id",
+    "t": "ref",
+    "l": "Other fuel user",
+    "ref": "fuel_consumer"
+   },
+   {
+    "n": "liters",
+    "t": "num",
+    "l": "Quantity (L)",
+    "req": true,
+    "min": 0
+   },
+   {
+    "n": "metered_l",
+    "t": "num",
+    "l": "Quantity as metered (L)",
+    "min": 0
+   },
+   {
+    "n": "price_php",
+    "t": "num",
+    "l": "Price (PHP/L)",
+    "min": 0
+   },
+   {
+    "n": "po_no",
+    "t": "text",
+    "l": "PO number"
+   },
+   {
+    "n": "dept",
+    "t": "text",
+    "l": "Department"
+   },
+   {
+    "n": "mpsa",
+    "t": "text",
+    "l": "MPSA"
+   },
+   {
+    "n": "site",
+    "t": "text",
+    "l": "Project site"
+   },
+   {
+    "n": "requested_by",
+    "t": "text",
+    "l": "Requested by"
+   },
+   {
+    "n": "issued_by",
+    "t": "text",
+    "l": "Issued by"
+   },
+   {
+    "n": "activity",
+    "t": "text",
+    "l": "Activity"
+   },
+   {
+    "n": "project",
+    "t": "text",
+    "l": "Project"
+   },
+   {
+    "n": "unit_code",
+    "t": "text",
+    "l": "Unit / depot as recorded"
+   },
+   {
+    "n": "flag",
+    "t": "text",
+    "l": "Review flag"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   },
+   {
+    "n": "source",
+    "t": "text",
+    "l": "Source"
+   }
+  ],
+  "label": "txn_date",
+  "uniq": [],
+  "cols": [
+   "txn_date",
+   "txn_type",
+   "depot_id",
+   "to_depot_id",
+   "supplier_id",
+   "unit_id",
+   "craft_id",
+   "consumer_id",
+   "liters",
+   "price_php",
+   "dept",
+   "project",
+   "flag"
+  ],
+  "group": "SCM",
   "where": null,
   "order": null
  },

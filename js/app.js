@@ -6,9 +6,9 @@ import * as V from "./views.js";
 import { h, card, btn, toast, confirmBox } from "./ui.js";
 import { VERSION } from "./config.js";
 
-const ROUTES = { home: ["Home", V.home], production: ["Material Movement", V.production], smd: ["Shipment", V.smd], equipment: ["Equipment", V.equipment], quality: ["Quality", V.quality],
-  compliance: ["Compliance", V.compliance], manpower: ["Manpower", V.manpower], more: ["More", V.more], master: ["Master data", V.master] };
-const NAV = ["home", "production", "smd", "equipment", "quality", "compliance", "manpower", "more"], UNDER = { master: "more" };   // Master data opens from More
+const ROUTES = { home: ["Home", V.home], production: ["Material Movement", V.production], smd: ["Shipment", V.smd], equipment: ["Equipment", V.equipment], scm: ["Supply Chain", V.supply],
+  manpower: ["Manpower", V.manpower], more: ["More", V.more], master: ["Master data", V.master] };
+const NAV = ["home", "production", "smd", "equipment", "scm", "manpower", "more"], UNDER = { master: "more" };   // Master data opens from More
 const app = document.body;
 const screen = (...k) => { app.replaceChildren(...k); };
 

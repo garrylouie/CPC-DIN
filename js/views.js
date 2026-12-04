@@ -1,4 +1,5 @@
 // Screens. Phase 1: Mine Production data entry (trip tickets, booklets, monthly production) and the master data they depend on.
+import { supplyPage } from "./fuel.js";
 import { SCHEMA } from "./schema.js";
 import * as DB from "./db.js";
 import * as Sync from "./sync.js";
@@ -91,7 +92,7 @@ const DEPTS_NOW = () => { const t = [...BASE_DEPTS], have = new Set(t.map((x) =>
   for (const [k, l] of deptChoices()) if (!have.has(k) && inGroup(k).length) t.push([k, l.split(" · ")[0]]);
   for (const n of Object.keys(SCHEMA)) { const k = SC(n).group; if (k && !have.has(k) && !t.some((x) => x[0] === k) && k !== "Spare" && inGroup(k).length) t.push([k, k]); }
   return t; };
-const OFF = new Set(["bh_shift_log", "shift_lineup", "shift_log", "shift_lock", "sof_event", "lct_trip", "draft_survey_report", "craft_deployment", "craft_sof", "craft_rob", "craft_engine_log"]);   // set aside for now; the SMD daily inputs live in the SMD module, not Master data
+const OFF = new Set(["fuel_move", "fuel_txn", "bh_shift_log", "shift_lineup", "shift_log", "shift_lock", "sof_event", "lct_trip", "draft_survey_report", "craft_deployment", "craft_sof", "craft_rob", "craft_engine_log"]);   // set aside for now; the SMD daily inputs live in the SMD module, not Master data
 // A deleted table is only taken out of Master data (a marker row in field_def); the server table itself stays, so it can be restored.
 const removedDef = (t) => DB.live("field_def").find((d) => d.tbl === t && d.key === "__removed");
 const isRemoved = (t) => !!removedDef(t);
@@ -128,8 +129,7 @@ function deptPage(root, key, title, mods, note) {
   if (note) root.append(h("p", { class: "muted small" }, note));
 }
 export const equipment = (root) => equipmentPage(root);
-export const quality = (root) => deptPage(root, "qa_mod", "Quality", [], "Quality is being set up: grade control sampling, assay results and stockpile grades will be entered here.");
-export const compliance = (root) => deptPage(root, "cp_mod", "Compliance", [], "Compliance is being set up: permits, monitoring reports and regulatory submissions will be tracked here.");
+export const supply = (root) => supplyPage(root);
 export const manpower = (root) => deptPage(root, "mp_mod", "Manpower", [["shift_day", "Daily shift scheme"]], "Attendance and rosters will be added here.");
 export function master(root) {
   let g = pref("mgroup", "Master data"); if (!inGroup(g).length) g = "Master data";

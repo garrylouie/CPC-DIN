@@ -155,6 +155,23 @@ export function check(t, v, self) {
   }
   if (t === "bh_shift_log" && isNum(v.hm_start) && isNum(v.hm_end) && +v.hm_end < +v.hm_start) e.hm_end = "Lower than the start reading";
   if (t === "eur") Object.assign(e, eurErrors(v, self, e));
+  if (t === "fuel_txn" && empty(v.source)) {           // imported 2026 rows keep what was recorded (flagged instead)
+    const ty = v.txn_type, taker = !empty(v.unit_id) || !empty(v.craft_id) || !empty(v.consumer_id);
+    if (["Returned (payment)", "Beginning", "Borrowed", "Adjustment"].includes(ty) && empty(v.depot_id) && !e.depot_id) e.depot_id = "Choose the depot";
+    if (ty === "Issuance" && empty(v.depot_id) && empty(v.craft_id)) e.depot_id = "Choose the depot (leave it blank only for a sea craft's own use from its tank)";
+    if (ty === "External issuance" && empty(v.depot_id) && empty(v.craft_id)) e.depot_id = "Choose the depot (or the sea craft it came from)";
+    if (ty === "External issuance" && empty(v.consumer_id)) e.consumer_id = "Choose who received it";
+    if (ty === "Delivery" && empty(v.depot_id) && empty(v.craft_id)) e.depot_id = "Choose the receiving depot (or the sea craft it went to)";
+    if (ty === "Delivery" && empty(v.supplier_id)) e.supplier_id = "Choose the supplier";
+    if (["Issuance", "Returned (payment)", "Borrowed"].includes(ty) && !taker) e.unit_id = "Choose the equipment, sea craft or other fuel user";
+    if (ty === "Transfer") {
+      if (empty(v.depot_id) && empty(v.craft_id)) e.depot_id = "Choose the depot (or the sea craft) it came from";
+      else if (empty(v.depot_id) && empty(v.to_depot_id)) e.to_depot_id = "Choose the receiving depot";
+      else if (!empty(v.depot_id) && empty(v.to_depot_id) && empty(v.craft_id)) e.to_depot_id = "Choose the receiving depot (or the sea craft)";
+      if (!empty(v.depot_id) && v.depot_id === v.to_depot_id) e.to_depot_id = "Same as the depot it came from"; }
+    if (!empty(v.txn_time) && !HM.test(String(v.txn_time))) e.txn_time = "Use hh:mm, e.g. 08:30";
+    if (validDate(v.txn_date) && v.txn_date > today()) e.txn_date = "Date is in the future";
+  }
   if (t === "haul_route" && !Object.keys(e).length) {
     const k = (r) => [r.activity, r.source_kind, r.source, r.material, r.dest_kind, r.destination].map((x) => String(x ?? "").trim().toLowerCase()).join("|");
     if (DB.live(t).some((r) => r.id !== self?.id && k(r) === k(v))) e.destination = "This route already exists";
