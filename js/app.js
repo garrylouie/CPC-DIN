@@ -6,9 +6,26 @@ import * as V from "./views.js";
 import { h, card, btn, toast, confirmBox } from "./ui.js";
 import { VERSION } from "./config.js";
 
-const ROUTES = { home: ["Home", V.home], production: ["Material Movement", V.production], smd: ["Shipment", V.smd], equipment: ["Equipment", V.equipment], scm: ["Supply Chain", V.supply],
-  manpower: ["Manpower", V.manpower], more: ["More", V.more], master: ["Master data", V.master] };
-const NAV = ["home", "production", "smd", "equipment", "scm", "manpower", "more"], UNDER = { master: "more" };   // Master data opens from More
+const ROUTES = { home: ["Executive dashboard", V.home], production: ["Material movement", V.production], smd: ["Shipping", V.smd], equipment: ["Equipment", V.equipment], scm: ["Supply chain", V.supply],
+  manpower: ["Manpower", V.manpower], more: ["System Administration", V.more], master: ["Master data", V.master] };
+/** left sidebar: [group, [[label, route, [pref key, value] | null, icon]]]. Items that share a route open a different tab of that page. */
+const SIDE = [
+  ["Overview", [["Executive dashboard", "home", null, "grid"]]],
+  ["Operations", [["Material movement", "production", null, "truck"], ["Equipment", "equipment", null, "gear"]]],
+  ["Shipping", [["Shipments", "smd", ["smd_mod", "entry"], "ship"], ["Daily laytime", "smd", ["smd_mod", "laytime"], "clock"], ["Completed shipments", "smd", ["smd_mod", "done"], "check"], ["Sea crafts", "smd", ["smd_mod", "crafts"], "anchor"]]],
+  ["Supply chain", [["Fuel", "scm", ["scm_mod", "fuel"], "fuel"], ["Warehouse", "scm", ["scm_mod", "wh"], "box"]]],
+  ["People", [["Manpower", "manpower", null, "people"]]],
+  ["Administration", [["Master data", "master", ["mgroup", "!Users"], "db"], ["User enrollment", "master", ["mgroup", "Users"], "user"], ["System Administration", "more", null, "cog"]]]];
+const ICON = { grid: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z", truck: "M1 4h14v11H1zM15 8h4l3 3v4h-7zM5.5 18.5a2 2 0 1 0 0 .1M18.5 18.5a2 2 0 1 0 0 .1", gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
+  ship: "M2 20c2 1 4 1 6 0s4-1 6 0 4 1 6 0M4 17l-1-5h18l-2 5M12 3v9M8 7h8", clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2", check: "M22 11.1V12a10 10 0 1 1-5.9-9.1M22 4 12 14l-3-3", anchor: "M12 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 22V8M5 12H2a10 10 0 0 0 20 0h-3",
+  fuel: "M3 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18M3 22h12M15 8h2a2 2 0 0 1 2 2v7a2 2 0 0 0 4 0V9l-3-3M6 7h6", box: "M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8", people: "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8",
+  db: "M12 8c5 0 9-1.3 9-3s-4-3-9-3-9 1.3-9 3 4 3 9 3zM3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5M3 12c0 1.7 4 3 9 3s9-1.3 9-3", user: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M22 11h-6", cog: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
+  menu: "M3 6h18M3 12h18M3 18h18", sun: "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4", moon: "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z", side: "M3 3h18v18H3zM9 3v18" };
+export const icon = (k) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("fill", "none"); s.setAttribute("stroke", "currentColor"); s.setAttribute("stroke-width", "1.8"); s.setAttribute("stroke-linecap", "round"); s.setAttribute("stroke-linejoin", "round");
+  const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", ICON[k] || ""); s.append(p); return s; };
+const pv = (k, d) => localStorage.getItem("cpcdin_" + k) || d;
+const isOnItem = (r, it) => { if (it[1] !== r) return false; if (!it[2]) return true; const [k, v] = it[2], cur = pv(k, k === "smd_mod" ? "entry" : k === "scm_mod" ? "fuel" : "Master data");
+  return v.startsWith("!") ? cur !== v.slice(1) : cur === v; };
 const app = document.body;
 const screen = (...k) => { app.replaceChildren(...k); };
 
@@ -35,27 +52,42 @@ async function signOut() {
 }
 const route = () => { const r = (location.hash || "").slice(1); if (r === "tickets") { localStorage.setItem("cpcdin_mm_mod", "entry"); return "production"; } return ROUTES[r] ? r : "home"; };
 /** theme (light / dark) and the year the dashboards show: kept on this device */
-export const theme = () => localStorage.getItem("cpcdin_theme") || "dark";
-const setTheme = (t) => { localStorage.setItem("cpcdin_theme", t); document.documentElement.dataset.theme = t; document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "dark" ? "#081428" : "#e9eefb"); };
+export const theme = () => localStorage.getItem("cpcdin_theme") || "light";
+const setTheme = (t) => { localStorage.setItem("cpcdin_theme", t); document.documentElement.dataset.theme = t; document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "dark" ? "#08121F" : "#10243A"); };
 setTheme(theme());
 const yearsAvail = () => { const now = new Date().getFullYear(), ys = new Set([now, now + 1]);
   for (const [t, f] of [["fuel_txn", "txn_date"], ["eur", "eur_date"], ["mpd_production", "period"], ["trip_ticket", "prod_date"]]) for (const r of DB.live(t)) { const y = +String(r[f] || "").slice(0, 4); if (y > 2000) ys.add(y); }
   return [...ys].sort().slice(-3); };
+let redraw = () => {};
 function shell() {
-  const main = h("main", { id: "main" }), dot = h("button", { class: "sync", onclick: () => go("more") });
-  const top = h("div", { class: "pills topnav" }, NAV.map((k) => h("button", { "data-r": k, onclick: () => go(k) }, ROUTES[k][0])));
-  const yrs = h("div", { class: "years" }), thm = h("div", { class: "themes" });
+  const main = h("main", { id: "main" }), dot = h("button", { class: "sync", title: "Sync status: open System Administration", onclick: () => go("more") });
+  const items = [], nav = h("nav", {});
+  for (const [g, list] of SIDE) { nav.append(h("div", { class: "grp" }, g));
+    for (const it of list) { const b = h("button", { class: "navitem", title: it[0], "data-r": it[1], onclick: () => { if (it[2]) localStorage.setItem("cpcdin_" + it[2][0], it[2][1].startsWith("!") ? (pv(it[2][0], "") === it[2][1].slice(1) || !pv(it[2][0], "") ? "Master data" : pv(it[2][0], "")) : it[2][1]);
+      document.body.classList.remove("side-open"); go(it[1]); } }, icon(it[3]), h("span", {}, it[0])); items.push([b, it, g]); nav.append(b); } }
+  const sideToggle = h("button", { title: "Collapse or expand the menu", onclick: () => { const mini = matchMedia("(max-width:1199px)").matches; document.body.classList.toggle(mini ? "side-wide" : "side-mini"); localStorage.setItem("cpcdin_side", document.body.classList.contains("side-mini") ? "mini" : ""); } }, icon("side"));
+  if (localStorage.getItem("cpcdin_side") === "mini") document.body.classList.add("side-mini");
+  const side = h("aside", { class: "side" }, h("div", { class: "logo" }, h("img", { src: "icons/icon-192.png", alt: "" }), h("div", {}, h("b", {}, "CPC-DIN"), h("small", {}, "Mining Operations \u00b7 Dinagat"))), nav,
+    h("div", { class: "foot" }, h("span", {}, "v" + VERSION), sideToggle));
+  const yrs = h("div", { class: "years", title: "Year shown on the dashboards" }), thm = h("button", { class: "iconbtn" });
   const drawYears = () => { const cur = String(localStorage.getItem("cpcdin_year") || new Date().getFullYear() - (new Date().getMonth() < 2 ? 1 : 0));
-    yrs.replaceChildren(...yearsAvail().map((y) => h("button", { class: String(y) === cur ? "on" : "", title: "Show this year on the dashboards", onclick: () => { localStorage.setItem("cpcdin_year", y); drawYears(); dispatchEvent(new CustomEvent("cpc:year", { detail: String(y) })); } }, String(y)))); };
-  const drawTheme = () => thm.replaceChildren(...[["dark", "\u263E", "Dark"], ["light", "\u2600", "Light"]].map(([k, ic, t]) => h("button", { class: theme() === k ? "on" : "", title: t + " theme", onclick: () => { setTheme(k); drawTheme(); } }, ic)));
-  const head = h("header", { class: "top" }, h("div", { class: "brand" }, h("img", { src: "icons/icon-192.png", alt: "" }), h("span", {}, "CPC-DIN"), h("span", { class: "sub" }, "Dinagat Operations")), top, h("span", { class: "grow" }), yrs, thm, dot);
-  const nav = h("nav", { class: "bottom" }, NAV.map((k) => h("button", { "data-r": k, onclick: () => go(k) }, ROUTES[k][0])));
-  const draw = () => { main.replaceChildren(); const r = route(); ROUTES[r][1](main, go, signOut); for (const b of [...nav.querySelectorAll("button"), ...top.querySelectorAll("button")]) b.classList.toggle("on", b.dataset.r === (UNDER[r] || r)); main.scrollTop = 0; drawYears(); };
-  const st = () => { const s = Sync.status; dot.textContent = !navigator.onLine ? "Offline" : s.error ? "Sync problem" : s.failed ? `${s.failed} refused` : s.busy ? "Syncing…" : s.pending ? `${s.pending} waiting` : "Synced"; dot.className = "sync " + (s.error || s.failed ? "bad" : s.pending || !navigator.onLine ? "warn" : "ok"); };
+    yrs.replaceChildren(...yearsAvail().map((y) => h("button", { class: String(y) === cur ? "on" : "", onclick: () => { localStorage.setItem("cpcdin_year", y); drawYears(); dispatchEvent(new CustomEvent("cpc:year", { detail: String(y) })); } }, String(y)))); };
+  const drawTheme = () => { thm.replaceChildren(icon(theme() === "dark" ? "sun" : "moon")); thm.title = theme() === "dark" ? "Switch to light" : "Switch to dark"; };
+  thm.onclick = () => { setTheme(theme() === "dark" ? "light" : "dark"); drawTheme(); redraw(); };
+  const email = Auth.session()?.user?.email || "", ini = email.slice(0, 2).toUpperCase(), roleL = { admin: "Administrator", om: "Operations Manager", rmm: "Resident Mine Manager", hra_head: "HRA Head", superintendent: "Superintendent", supervisor: "Supervisor", encoder: "Encoder", viewer: "Viewer" }[Auth.role()] || Auth.role() || "";
+  const who = h("button", { class: "who", title: "Account and sync", onclick: () => go("more") }, h("span", { class: "av" }, ini), h("div", {}, h("b", {}, email.split("@")[0]), h("small", {}, roleL)));
+  const crumb = h("div", { class: "crumb" }), title = h("h1", {});
+  const head = h("header", { class: "top" }, h("button", { class: "hamb", title: "Menu", onclick: () => document.body.classList.toggle("side-open") }, icon("menu")), h("div", { class: "ttl" }, crumb, title), h("div", { class: "tools" }, yrs, thm, dot), who);
+  const draw = () => { main.replaceChildren(); const r = route(); ROUTES[r][1](main, go, signOut);
+    let cur = null; for (const [b, it, g] of items) { const on = !cur && isOnItem(r, it); b.classList.toggle("on", on); if (on) cur = [it, g]; }
+    crumb.textContent = cur ? cur[1] : ""; title.textContent = cur ? cur[0][0] : ROUTES[r][0]; document.title = (cur ? cur[0][0] : ROUTES[r][0]) + " \u2013 CPC-DIN"; main.scrollTop = 0; drawYears(); };
+  redraw = draw;
+  const st = () => { const s = Sync.status; dot.textContent = !navigator.onLine ? "Offline" : s.error ? "Sync problem" : s.failed ? `${s.failed} refused` : s.busy ? "Syncing\u2026" : s.pending ? `${s.pending} waiting` : "Synced"; dot.className = "sync " + (s.error || s.failed ? "bad" : s.pending || !navigator.onLine ? "warn" : "ok"); };
   Sync.onStatus(st); addEventListener("online", st); addEventListener("offline", st); st();
-  window.go = go; screen(head, main, nav, h("footer", {}, "v" + VERSION)); addEventListener("hashchange", draw); drawTheme(); draw();
+  window.go = go; screen(h("div", { class: "frame" }, side, h("div", { class: "col" }, head, main)), h("div", { class: "scrim", onclick: () => document.body.classList.remove("side-open") }));
+  addEventListener("hashchange", draw); drawTheme(); draw();
 }
-const go = (r) => { if (route() === r && location.hash === "#" + r) return location.reload(); location.hash = r; };
+const go = (r) => { if (route() === r && location.hash === "#" + r) return redraw(); location.hash = r; };
 async function boot() {
   await DB.init();
   if (!Auth.session()) return login();

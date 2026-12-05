@@ -16,6 +16,7 @@ import { summary, canSeeRates, lateList, shiftTypeOn, ticketIncentives } from ".
 import { n2 } from "./util.js";
 import { ongoing, completed } from "./laytime.js";
 import { craftsView } from "./crafts.js";
+import { usersPage } from "./users.js";
 import { productionCharts, monthly, kpiCards, bars, panelT, seg, C, yearNow, onYear, monthLabel } from "./prodcharts.js";
 import { fifo } from "./fuel.js";
 import { equipmentPage } from "./eur.js";
@@ -155,10 +156,15 @@ export const equipment = (root) => equipmentPage(root);
 export const supply = (root) => supplyPage(root);
 export const manpower = (root) => deptPage(root, "mp_mod", "Manpower", [["shift_day", "Daily shift scheme"]], "Attendance and rosters will be added here.");
 export function master(root) {
+  const usersTab = () => h("button", { class: pref("mgroup", "") === "Users" ? "on" : "", onclick: () => { setPref("mgroup", "Users"); root.replaceChildren(); master(root); } }, "Users");
+  if (pref("mgroup", "") === "Users") {   // user enrollment sits beside the data groups
+    root.append(h("div", { class: "tabs" }, DEPTS_NOW().map(([k, l]) => h("button", { onclick: () => { setPref("mgroup", k); setPref("master", inGroup(k)[0]); root.replaceChildren(); master(root); } }, l)), usersTab()));
+    return usersPage(root);
+  }
   let g = pref("mgroup", "Master data"); if (!inGroup(g).length) g = "Master data";
   const names = inGroup(g); let t = pref("master", names[0]); if (!names.includes(t)) t = names[0];
   const redraw = () => { root.replaceChildren(); master(root); };
-  const gtabs = h("div", { class: "tabs" }, DEPTS_NOW().map(([k, l]) => h("button", { class: k === g ? "on" : "", onclick: () => { setPref("mgroup", k); setPref("master", inGroup(k)[0]); redraw(); } }, l)));
+  const gtabs = h("div", { class: "tabs" }, DEPTS_NOW().map(([k, l]) => h("button", { class: k === g ? "on" : "", onclick: () => { setPref("mgroup", k); setPref("master", inGroup(k)[0]); redraw(); } }, l)), usersTab());
   const ttabs = h("div", { class: "tabs sub" }, names.map((m) => h("button", { class: m === t ? "on" : "", onclick: () => { setPref("master", m); redraw(); } }, SC(m).title)));
   const imp = !t ? null : { equipment_unit: "Equipment Model links a truck to its WMT and BCM per trip (Truck factors).", truck_factor: "One row per truck model, source and material. DT applies to every dump truck (HOWO 371 and HOWO EURO II).", haul_route: "One row per source, material and destination. Haul class is set from the distance: over 3 km is Long haul, 3 km or less is Short haul." }[t];
   const admin = !isAdmin() ? null : h("div", { class: "row", style: "gap:8px;margin:6px 0;flex-wrap:wrap" },
@@ -186,6 +192,7 @@ export function master(root) {
 
 export function more(root, go, signOut) {
   root.append(card("Master data", h("p", { class: "muted" }, "Lists the app picks from: equipment, people, places, materials, routes, rates and vessels."), h("div", { class: "bar" }, btn("Open master data", () => go("master"), "primary"))));
+  if (isAdmin()) root.append(card("Users and access", h("p", { class: "muted" }, "Enroll people, set roles and turn access off or on."), h("div", { class: "bar" }, btn("Open user enrollment", () => { setPref("mgroup", "Users"); go("master"); }, "primary"))));
   const st = Sync.status, box = h("div", {});
   const draw = async () => {
     const o = await Sync.counts(), failed = o.filter((x) => x.failed);

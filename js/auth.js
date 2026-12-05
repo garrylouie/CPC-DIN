@@ -28,12 +28,21 @@ export async function token() {
   return (await refreshing).access_token;
 }
 export function signOut() { localStorage.removeItem(SK); localStorage.removeItem(RK); }
-/** the person's role on the server, or null when they are not a member. The very first person to sign in becomes the admin. */
+/** the person's role on the server, or null when they are not an active member. The very first person to sign in becomes the admin;
+ *  someone an admin enrolled by email before they had an account gets access at their first sign-in. */
 export async function membership() {
   const tok = await token(); const h = { ...H, Authorization: `Bearer ${tok}` };
-  const get = async () => { const r = await fetch(`${URL}/rest/v1/app_user?select=role`, { headers: h }); if (!r.ok) throw new Error("Could not check access"); return (await r.json())[0]?.role || null; };
+  const get = async () => { const r = await fetch(`${URL}/rest/v1/app_user?select=role,active&id=eq.${session().user.id}`, { headers: h }); if (!r.ok) throw new Error("Could not check access"); const u = (await r.json())[0]; return u && u.active !== false ? u.role : null; };
   let rl = await get();
-  if (!rl) { await fetch(`${URL}/rest/v1/rpc/claim_admin`, { method: "POST", headers: h, body: "{}" }); rl = await get(); }
+  if (!rl) { await fetch(`${URL}/rest/v1/rpc/claim_admin`, { method: "POST", headers: h, body: "{}" }); await fetch(`${URL}/rest/v1/rpc/claim_invite`, { method: "POST", headers: h, body: "{}" }); rl = await get(); }
   if (rl) localStorage.setItem(RK, rl); else localStorage.removeItem(RK);
   return rl;
+}
+/** call a server function (RPC) as the signed-in user; throws the server's message */
+export async function rpc(fn, args = {}) {
+  const tok = await token();
+  let r; try { r = await fetch(`${URL}/rest/v1/rpc/${fn}`, { method: "POST", headers: { ...H, Authorization: `Bearer ${tok}` }, body: JSON.stringify(args) }); } catch { throw new Error("No connection: this needs internet"); }
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new Error(j?.message || j?.hint || "The server refused the request");
+  return j;
 }
