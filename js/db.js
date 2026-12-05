@@ -2,6 +2,8 @@
 // if an existing database lacks a store, it is reopened one version higher and the missing stores are created.
 import { SCHEMA } from "./schema.js";
 import { uid, nowIso } from "./util.js";
+import { canWriteTable, moduleOf, MODULES } from "./access.js";
+const guard = (t) => { if (!canWriteTable(t)) throw new Error(`View only: you have no edit access to ${MODULES.find((m) => m[0] === moduleOf(t))?.[1] || "this module"}. Ask the administrator.`); };
 export const TABLES = Object.keys(SCHEMA);
 const STORES = [...TABLES, "outbox", "meta"];
 let idb; const cache = {}; const subs = new Set();
@@ -26,6 +28,7 @@ export const get = (t, id) => cache[t].get(id) || null;
 const outbox = (t, id) => ({ key: t + "|" + id, table: t, id, at: Date.now() });
 /** create or edit a row; the edit is kept locally at once and queued for the server */
 export async function save(t, fields, existing = null) {
+  guard(t);
   const row = { ...(existing || { id: uid() }), ...fields, edited_at: nowIso() };
   for (const k of Object.keys(row)) if (row[k] === undefined) delete row[k];
   cache[t].set(row.id, row);
@@ -34,6 +37,7 @@ export async function save(t, fields, existing = null) {
 }
 export const softDelete = (t, row) => save(t, { deleted_at: nowIso() }, row);
 export async function saveMany(t, list) {   // one transaction for imports
+  guard(t);
   const d = idb.transaction([t, "outbox"], "readwrite"); const s = d.objectStore(t), o = d.objectStore("outbox"); const out = [];
   for (const [fields, existing] of list) {
     const row = { ...(existing || { id: uid() }), ...fields, edited_at: nowIso() };

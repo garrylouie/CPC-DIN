@@ -5,6 +5,7 @@ import { h, sheet, toast, btn } from "./ui.js";
 import { cap, isNum } from "./util.js";
 import { derive, check, labelOf, depFilter, AUTO } from "./rules.js";
 import * as Auth from "./auth.js";
+import { canWriteTable } from "./access.js";
 
 export function refRows(f, current) {
   const w = f.where || {};
@@ -68,6 +69,7 @@ export function formSheet(t, row, opts = {}) {
     if (again) { for (const [k, c] of Object.entries(cs)) if (!(opts.keep || []).includes(k)) c.set(S.fields.find((f) => f.n === k).d ?? null); Object.assign(base, { id: undefined }); row = null; (opts.afterNext || (() => {}))(cs, saved); }
     else close();
   };
+  if (!canWriteTable(t)) { body.querySelectorAll("input,select,textarea,button").forEach((e) => (e.disabled = true)); return sheet((row ? "" : "New ") + S.title.replace(/s$/, "") + " (View Only)", body, [{ label: "Close", onclick: (c) => c() }]); }
   const acts = [{ label: "Cancel", onclick: (c) => c() }];
   if (opts.next && !row) acts.push({ label: "Save and add next", onclick: (c) => go(c, true) });
   acts.push({ label: "Save", cls: "primary", onclick: (c) => go(c, false) });

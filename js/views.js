@@ -17,6 +17,8 @@ import { n2 } from "./util.js";
 import { ongoing, completed } from "./laytime.js";
 import { craftsView } from "./crafts.js";
 import { usersPage } from "./users.js";
+import { executive, productionDash } from "./dash.js";
+import { reportsPage } from "./reports.js";
 import { productionCharts, monthly, kpiCards, bars, panelT, seg, C, yearNow, onYear, monthLabel } from "./prodcharts.js";
 import { fifo } from "./fuel.js";
 import { equipmentPage } from "./eur.js";
@@ -24,36 +26,7 @@ import { dailyLaytime, completedList, completeDialog } from "./laytimeui.js";
 
 const pref = (k, d) => localStorage.getItem("cpcdin_" + k) || d, setPref = (k, v) => localStorage.setItem("cpcdin_" + k, v);
 
-export function home(root, go) {
-  const body = h("div", {}); let view = pref("home_view", "l");
-  const draw = () => {
-    const Y = yearNow(), t = today(), n = DB.live("trip_ticket").filter((r) => r.prod_date === t).length;
-    const fuel = DB.live("fuel_txn"), F = fifo(fuel), use = fuel.filter((r) => r.txn_type === "Issuance" && String(r.txn_date).startsWith(Y));
-    const fl = use.reduce((a, r) => a + (+r.liters || 0), 0), fc = use.reduce((a, r) => a + (F.cost[r.id]?.cost || 0), 0);
-    const { M } = monthly(Y), ore = M.reduce((a, m) => a + m.all.ore, 0), waste = M.reduce((a, m) => a + m.all.waste, 0);
-    const eur = DB.live("eur").filter((r) => String(r.eur_date).startsWith(Y)), eh = eur.reduce((a, r) => a + (+r.actual_hours || 0), 0), eu = new Set(eur.map((r) => r.unit_id)).size;
-    const ships = DB.live("nomination").filter((r) => r.state === "completed" && String(r.completed_at || r.sailed_at || r.nomination_date || "").startsWith(Y)), bl = ships.reduce((a, r) => a + (+r.bl_qty_wmt || 0), 0);
-    const tile = (lbl, big, sub, to, mod) => h("div", { class: "card", onclick: () => { if (mod) setPref(mod[0], mod[1]); go(to); } }, h("div", { class: "lbl" }, lbl), h("div", { class: "big" }, big), h("div", { class: "muted small" }, sub));
-    const fm = {}; for (const r of use) { const k = r.txn_date.slice(0, 7), o = fm[k] ||= { l: 0, c: 0 }; o.l += +r.liters || 0; o.c += F.cost[r.id]?.cost || 0; }
-    body.replaceChildren(
-      h("div", { class: "home-grid" },
-        tile(`Ore mined ${Y}`, n0(ore) + " WMT", `waste ${n0(waste)} WMT · strip ratio ${ore ? n2(waste / ore) : "–"}`, "production", ["mm_mod", "monthly"]),
-        tile(`Shipments ${Y}`, String(ships.length), `${n0(bl)} WMT on B/L`, "smd"),
-        tile(`Fuel issued ${Y}`, n0(fl) + " L", `FIFO ₱${n0(fc)} · ${fl ? n2(fc / fl) : "–"} PHP/L`, "scm", ["fuel_sub", "dash"]),
-        tile(`Equipment ${Y}`, n0(eh) + " h", `${eu} units with EUR records`, "equipment"),
-        tile("Today", String(n) + " tickets", `${Sync.status.pending} waiting to send`, "production", ["mm_mod", "entry"])),
-      Object.keys(fm).length ? h("div", { class: "cgrid" }, panelT(`Fuel per month, ${Y}`, "Click a month to open the fuel dashboard for that month", seg([["l", "Litres"], ["c", "Cost"]], view, (v) => { view = v; setPref("home_view", v); draw(); }),
-        bars(Object.keys(fm).sort().map((k) => ({ label: monthLabel(k).slice(0, 3), k, o: fm[k] })), [{ name: view === "c" ? "FIFO cost" : "Litres", color: C[0], get: (m) => (view === "c" ? m.o.c : m.o.l) }], view === "c" ? "PHP" : "L", n0, null,
-          { onPick: (m) => { const [y, mo] = m.k.split("-").map(Number); setPref("fueld_from", `${m.k}-01`); setPref("fueld_to", `${m.k}-${String(new Date(y, mo, 0).getDate()).padStart(2, "0")}`); setPref("fuel_sub", "dash"); go("scm"); } })),
-        M.length ? panelT(`Ore mined per month, ${Y}`, "WMT, all contractors", "", bars(M, [{ name: "Ore", color: C[1], get: (m) => m.all.ore }, { name: "Waste", color: C[2], get: (m) => m.all.waste }], "WMT", n0, null,
-          { onPick: () => { setPref("mm_mod", "monthly"); go("production"); } })) : "") : "",
-      h("div", { class: "tiles" }, btn("New trip ticket", () => { setPref("mm_mod", "entry"); go("production"); setTimeout(() => document.querySelector("[data-new]")?.click(), 50); }, "primary big"),
-        btn("Trip tickets", () => { setPref("mm_mod", "entry"); go("production"); }, "big"), btn("Fuel transactions", () => { setPref("fuel_sub", "txn"); go("scm"); }, "big"), btn("Master data", () => go("master"), "big")));
-    const setup = ["equipment_unit", "mining_area", "stock_pile"].filter((x) => !DB.live(x).length);
-    if (setup.length) body.append(card("Set up first", h("p", {}, "Trip tickets need these registers. Import or add them under Master data: "), h("p", {}, h("b", {}, setup.map((x) => SC(x).title).join(", ")))));
-  };
-  root.append(h("div", { class: "dash" }, body)); draw(); onYear(root, draw);
-}
+export const home = (root, go) => executive(root, go);
 
 function ticketEntry(root) {
   const date = h("input", { type: "date", value: pref("date", today()), onchange: () => { setPref("date", date.value); fillShifts(); redraw(); } });
@@ -91,14 +64,13 @@ function bookletSheet() { const c = sheet("Ticket booklets", listView("ticket_bo
 
 /** Material Movement: trip tickets, their summary and the monthly production */
 export function production(root) {
-  const mods = [["entry", "Trip tickets"], ["monthly", "Monthly production"]], tabs = h("div", { class: "tabs" }), body = h("div", {});
-  const draw = () => { const m = pref("mm_mod", "entry"), pane = h("div", {});
+  const mods = [["dash", "Dashboard"], ["entry", "Trip tickets"], ["monthly", "Monthly production"], ["reports", "Reports"]], tabs = h("div", { class: "tabs" }), body = h("div", {});
+  const draw = () => { const m = mods.some((x) => x[0] === pref("mm_mod", "dash")) ? pref("mm_mod", "dash") : "dash", pane = h("div", {});
     tabs.replaceChildren(...mods.map(([k, l]) => h("button", { class: k === m ? "on" : "", onclick: () => { setPref("mm_mod", k); draw(); } }, l)));
-    body.replaceChildren(pane); ({ entry: ticketEntry, monthly: monthlyProduction }[m] || ticketEntry)(pane); };
+    body.replaceChildren(pane); ({ dash: productionDash, entry: ticketEntry, monthly: monthlyProduction, reports: (p) => reportsPage(p, "production") }[m] || productionDash)(pane); };
   root.append(tabs, body); draw();
 }
 function monthlyProduction(root) {
-  productionCharts(root);
   root.append(card("Monthly production", h("p", { class: "muted" }, "One row per month and operator (CPC, MMO), with mining area or tenement when known; leave both blank for a site total. Limonite and saprolite add up from the pit routes, and ore total from the classes, unless you type them."),
     listView("mpd_production", { sort: (a, b) => b.period.localeCompare(a.period), canDelete: true,
       imp: { rows: Array.from({ length: 12 }, (_, i) => ({ period: `2026-${String(i + 1).padStart(2, "0")}` })), note: "Month must be YYYY-MM. Give a mining area or a tenement, or leave both blank for a site total." } })));
@@ -154,7 +126,13 @@ function deptPage(root, key, title, mods, note) {
 }
 export const equipment = (root) => equipmentPage(root);
 export const supply = (root) => supplyPage(root);
-export const manpower = (root) => deptPage(root, "mp_mod", "Manpower", [["shift_day", "Daily shift scheme"]], "Attendance and rosters will be added here.");
+export function manpower(root) {
+  const mods = [["shift", "Daily shift scheme"], ["reports", "Reports"]], tabs = h("div", { class: "tabs" }), body = h("div", {});
+  const draw = () => { const m = mods.some((x) => x[0] === pref("mp_mod2", "shift")) ? pref("mp_mod2", "shift") : "shift", pane = h("div", {});
+    tabs.replaceChildren(...mods.map(([k, l]) => h("button", { class: k === m ? "on" : "", onclick: () => { setPref("mp_mod2", k); draw(); } }, l))); body.replaceChildren(pane);
+    if (m === "reports") reportsPage(pane, "manpower"); else pane.append(card(SC("shift_day").title, listView("shift_day", { next: true })), h("p", { class: "muted small" }, "Attendance and rosters will be added here.")); };
+  root.append(tabs, body); draw();
+}
 export function master(root) {
   const usersTab = () => h("button", { class: pref("mgroup", "") === "Users" ? "on" : "", onclick: () => { setPref("mgroup", "Users"); root.replaceChildren(); master(root); } }, "Users");
   if (pref("mgroup", "") === "Users") {   // user enrollment sits beside the data groups
@@ -300,11 +278,11 @@ function smdEntry(root, changed) {
 
 /** SMD module: daily entry, daily laytime of the ongoing shipments, and the completed shipments with their final reports */
 export function smd(root) {
-  const mods = [["entry", "Daily entry"], ["laytime", "Daily laytime"], ["done", "Completed"], ["crafts", "Sea crafts"]], tabs = h("div", { class: "tabs" }), body = h("div", {});
+  const mods = [["entry", "Daily entry"], ["laytime", "Daily laytime"], ["done", "Completed"], ["crafts", "Sea crafts"], ["reports", "Reports"]], tabs = h("div", { class: "tabs" }), body = h("div", {});
   const draw = () => {
     const m = pref("smd_mod", "entry"), pane = h("div", {});
     tabs.replaceChildren(...mods.map(([k, l]) => h("button", { class: k === m ? "on" : "", onclick: () => { setPref("smd_mod", k); draw(); } }, l)));
-    body.replaceChildren(pane); ({ entry: smdEntry, laytime: dailyLaytime, done: completedList, crafts: craftsView })[m](pane, draw);
+    body.replaceChildren(pane); ({ entry: smdEntry, laytime: dailyLaytime, done: completedList, crafts: craftsView, reports: (p) => reportsPage(p, "shipping") }[m] || smdEntry)(pane, draw);
   };
   root.append(tabs, body); draw();
 }

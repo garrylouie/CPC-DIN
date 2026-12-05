@@ -2,13 +2,15 @@
 import * as DB from "./db.js";
 import { h, card, btn } from "./ui.js";
 import { listView } from "./list.js";
+import { reportsPage } from "./reports.js";
 import { formSheet } from "./forms.js";
 import { today, n0, n2, isNum } from "./util.js";
 import { kpiCards, section, panel, panelT, seg, donut, bars, lines, legend, C, yearNow, onYear, monthRange, monthLabel, pickbar } from "./prodcharts.js";
 import { ODO } from "./eur.js";
 
 const pref = (k, d) => localStorage.getItem("cpcdin_" + k) || d, setPref = (k, v) => localStorage.setItem("cpcdin_" + k, v);
-const IN = new Set(["Beginning", "Delivery", "Borrowed", "Adjustment"]), OUT = new Set(["Issuance", "External issuance", "Returned (payment)"]);
+export const IN = new Set(["Beginning", "Delivery", "Borrowed", "Adjustment"]);
+export const OUT = new Set(["Issuance", "External issuance", "Returned (payment)"]);
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const peso = (x) => "₱" + n0(x);
 const depotName = (id) => DB.get("fuel_tank", id)?.name || "Not recorded";
@@ -188,7 +190,7 @@ function txns(root) {
 }
 
 export function supplyPage(root) {
-  const MODS = [["fuel", "Fuel"], ["wh", "Warehouse"]], SUB = [["dash", "Dashboard"], ["sum", "Summary"], ["txn", "Transactions"]];
+  const MODS = [["fuel", "Fuel"], ["wh", "Warehouse"]], SUB = [["dash", "Dashboard"], ["sum", "Summary"], ["txn", "Transactions"], ["rep", "Reports"]];
   const tabs = h("div", { class: "tabs" }), body = h("div", {});
   const draw = () => {
     const m = MODS.some((x) => x[0] === pref("scm_mod", "fuel")) ? pref("scm_mod", "fuel") : "fuel";
@@ -198,7 +200,7 @@ export function supplyPage(root) {
     const s = SUB.some((x) => x[0] === pref("fuel_sub", "dash")) ? pref("fuel_sub", "dash") : "dash";
     const st = h("div", { class: "tabs sub" }, SUB.map(([k, l]) => h("button", { class: k === s ? "on" : "", onclick: () => { setPref("fuel_sub", k); draw(); } }, l)));
     const inner = h("div", {}); pane.append(st, inner);
-    if (s === "dash") dashboard(inner); else if (s === "sum") summary(inner); else txns(inner);
+    if (s === "dash") dashboard(inner); else if (s === "sum") summary(inner); else if (s === "rep") reportsPage(inner, "supply"); else txns(inner);
   };
   root.append(tabs, body); draw();
 }

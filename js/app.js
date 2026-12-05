@@ -5,14 +5,15 @@ import * as Sync from "./sync.js";
 import * as V from "./views.js";
 import { h, card, btn, toast, confirmBox } from "./ui.js";
 import { VERSION } from "./config.js";
+import { ROUTE_MODULE, canView } from "./access.js";
 
-const ROUTES = { home: ["Executive dashboard", V.home], production: ["Material movement", V.production], smd: ["Shipping", V.smd], equipment: ["Equipment", V.equipment], scm: ["Supply chain", V.supply],
-  manpower: ["Manpower", V.manpower], more: ["System Administration", V.more], master: ["Master data", V.master] };
+const ROUTES = { home: ["Executive Dashboard", V.home], production: ["Material Movement", V.production], smd: ["Shipping", V.smd], equipment: ["Equipment", V.equipment], scm: ["Supply Chain", V.supply],
+  manpower: ["Manpower", V.manpower], more: ["System Administration", V.more], master: ["Master Data", V.master] };
 /** left sidebar: [group, [[label, route, [pref key, value] | null, icon]]]. Items that share a route open a different tab of that page. */
 const SIDE = [
   ["Overview", [["Executive dashboard", "home", null, "grid"]]],
   ["Operations", [["Material movement", "production", null, "truck"], ["Equipment", "equipment", null, "gear"]]],
-  ["Shipping", [["Shipments", "smd", ["smd_mod", "entry"], "ship"], ["Daily laytime", "smd", ["smd_mod", "laytime"], "clock"], ["Completed shipments", "smd", ["smd_mod", "done"], "check"], ["Sea crafts", "smd", ["smd_mod", "crafts"], "anchor"]]],
+  ["Shipping", [["Shipments", "smd", ["smd_mod", "entry"], "ship"], ["Daily laytime", "smd", ["smd_mod", "laytime"], "clock"], ["Completed shipments", "smd", ["smd_mod", "done"], "check"], ["Sea crafts", "smd", ["smd_mod", "crafts"], "anchor"], ["Shipping reports", "smd", ["smd_mod", "reports"], "doc"]]],
   ["Supply chain", [["Fuel", "scm", ["scm_mod", "fuel"], "fuel"], ["Warehouse", "scm", ["scm_mod", "wh"], "box"]]],
   ["People", [["Manpower", "manpower", null, "people"]]],
   ["Administration", [["Master data", "master", ["mgroup", "!Users"], "db"], ["User enrollment", "master", ["mgroup", "Users"], "user"], ["System Administration", "more", null, "cog"]]]];
@@ -20,7 +21,7 @@ const ICON = { grid: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z", truck
   ship: "M2 20c2 1 4 1 6 0s4-1 6 0 4 1 6 0M4 17l-1-5h18l-2 5M12 3v9M8 7h8", clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2", check: "M22 11.1V12a10 10 0 1 1-5.9-9.1M22 4 12 14l-3-3", anchor: "M12 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 22V8M5 12H2a10 10 0 0 0 20 0h-3",
   fuel: "M3 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18M3 22h12M15 8h2a2 2 0 0 1 2 2v7a2 2 0 0 0 4 0V9l-3-3M6 7h6", box: "M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8", people: "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8",
   db: "M12 8c5 0 9-1.3 9-3s-4-3-9-3-9 1.3-9 3 4 3 9 3zM3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5M3 12c0 1.7 4 3 9 3s9-1.3 9-3", user: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M22 11h-6", cog: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
-  menu: "M3 6h18M3 12h18M3 18h18", sun: "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4", moon: "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z", side: "M3 3h18v18H3zM9 3v18" };
+  menu: "M3 6h18M3 12h18M3 18h18", doc: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8M8 9h2", sun: "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4", moon: "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z", side: "M3 3h18v18H3zM9 3v18" };
 export const icon = (k) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("fill", "none"); s.setAttribute("stroke", "currentColor"); s.setAttribute("stroke-width", "1.8"); s.setAttribute("stroke-linecap", "round"); s.setAttribute("stroke-linejoin", "round");
   const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", ICON[k] || ""); s.append(p); return s; };
 const pv = (k, d) => localStorage.getItem("cpcdin_" + k) || d;
@@ -62,7 +63,8 @@ let redraw = () => {};
 function shell() {
   const main = h("main", { id: "main" }), dot = h("button", { class: "sync", title: "Sync status: open System Administration", onclick: () => go("more") });
   const items = [], nav = h("nav", {});
-  for (const [g, list] of SIDE) { nav.append(h("div", { class: "grp" }, g));
+  const allowed = (it) => (!ROUTE_MODULE[it[1]] || canView(ROUTE_MODULE[it[1]])) && !(it[2]?.[1] === "Users" && Auth.role() !== "admin");
+  for (const [g, list0] of SIDE) { const list = list0.filter(allowed); if (!list.length) continue; nav.append(h("div", { class: "grp" }, g));
     for (const it of list) { const b = h("button", { class: "navitem", title: it[0], "data-r": it[1], onclick: () => { if (it[2]) localStorage.setItem("cpcdin_" + it[2][0], it[2][1].startsWith("!") ? (pv(it[2][0], "") === it[2][1].slice(1) || !pv(it[2][0], "") ? "Master data" : pv(it[2][0], "")) : it[2][1]);
       document.body.classList.remove("side-open"); go(it[1]); } }, icon(it[3]), h("span", {}, it[0])); items.push([b, it, g]); nav.append(b); } }
   const sideToggle = h("button", { title: "Collapse or expand the menu", onclick: () => { const mini = matchMedia("(max-width:1199px)").matches; document.body.classList.toggle(mini ? "side-wide" : "side-mini"); localStorage.setItem("cpcdin_side", document.body.classList.contains("side-mini") ? "mini" : ""); } }, icon("side"));
@@ -78,7 +80,9 @@ function shell() {
   const who = h("button", { class: "who", title: "Account and sync", onclick: () => go("more") }, h("span", { class: "av" }, ini), h("div", {}, h("b", {}, email.split("@")[0]), h("small", {}, roleL)));
   const crumb = h("div", { class: "crumb" }), title = h("h1", {});
   const head = h("header", { class: "top" }, h("button", { class: "hamb", title: "Menu", onclick: () => document.body.classList.toggle("side-open") }, icon("menu")), h("div", { class: "ttl" }, crumb, title), h("div", { class: "tools" }, yrs, thm, dot), who);
-  const draw = () => { main.replaceChildren(); const r = route(); ROUTES[r][1](main, go, signOut);
+  const draw = () => { main.replaceChildren(); const r = route();
+    if (ROUTE_MODULE[r] && !canView(ROUTE_MODULE[r])) main.append(card("No Access", h("p", { class: "muted" }, "The administrator has not given you access to this module.")));
+    else ROUTES[r][1](main, go, signOut);
     let cur = null; for (const [b, it, g] of items) { const on = !cur && isOnItem(r, it); b.classList.toggle("on", on); if (on) cur = [it, g]; }
     crumb.textContent = cur ? cur[1] : ""; title.textContent = cur ? cur[0][0] : ROUTES[r][0]; document.title = (cur ? cur[0][0] : ROUTES[r][0]) + " \u2013 CPC-DIN"; main.scrollTop = 0; drawYears(); };
   redraw = draw;

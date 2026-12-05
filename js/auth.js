@@ -1,5 +1,6 @@
 // Email + password sign-in against Supabase Auth. The session lives in localStorage; the app still opens offline with an old session.
 import { SUPABASE_URL as URL, SUPABASE_KEY as KEY } from "./config.js";
+import * as Access from "./access.js";
 const SK = "cpcdin_session", RK = "cpcdin_role";
 export const session = () => { try { return JSON.parse(localStorage.getItem(SK) || "null"); } catch { return null; } };
 export const role = () => localStorage.getItem(RK) || null;
@@ -27,7 +28,7 @@ export async function token() {
   refreshing = refreshing || call("token?grant_type=refresh_token", { refresh_token: s.refresh_token }).then(keep).finally(() => (refreshing = null));
   return (await refreshing).access_token;
 }
-export function signOut() { localStorage.removeItem(SK); localStorage.removeItem(RK); }
+export function signOut() { localStorage.removeItem(SK); localStorage.removeItem(RK); Access.keep(null); }
 /** the person's role on the server, or null when they are not an active member. The very first person to sign in becomes the admin;
  *  someone an admin enrolled by email before they had an account gets access at their first sign-in. */
 export async function membership() {
@@ -36,6 +37,7 @@ export async function membership() {
   let rl = await get();
   if (!rl) { await fetch(`${URL}/rest/v1/rpc/claim_admin`, { method: "POST", headers: h, body: "{}" }); await fetch(`${URL}/rest/v1/rpc/claim_invite`, { method: "POST", headers: h, body: "{}" }); rl = await get(); }
   if (rl) localStorage.setItem(RK, rl); else localStorage.removeItem(RK);
+  if (rl) { try { const r = await fetch(`${URL}/rest/v1/rpc/my_access`, { method: "POST", headers: h, body: "{}" }); if (r.ok) Access.keep(await r.json()); } catch { /* keep the last known levels */ } } else Access.keep(null);
   return rl;
 }
 /** call a server function (RPC) as the signed-in user; throws the server's message */

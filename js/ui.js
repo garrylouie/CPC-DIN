@@ -31,3 +31,21 @@ export function sheet(title, body, actions = []) {
 export const confirmBox = (msg, yes = "Confirm") => new Promise((res) => {
   const c = sheet("Please confirm", h("p", {}, msg), [{ label: "Cancel", onclick: (cl) => { cl(); res(false); } }, { label: yes, cls: "danger", onclick: (cl) => { cl(); res(true); } }]);
 });
+
+/** Title Case for titles, menus, tabs and buttons: "Daily laytime report" → "Daily Laytime Report".
+ *  Short joining words stay small (except first); words that already carry capitals, digits or symbols (WMT, B/L, EUR, 2026) are kept as typed. */
+const SMALL = new Set(["a", "an", "and", "as", "at", "but", "by", "for", "in", "of", "on", "or", "per", "the", "to", "vs", "via", "with", "from", "into", "nor"]);
+export const tc = (s) => String(s).replace(/[A-Za-z][A-Za-z']*/g, (w, i, all) => {
+  const first = !/[A-Za-z]/.test(all.slice(0, i));
+  if (w !== w.toLowerCase()) return w;                         // has capitals already
+  if (!first && SMALL.has(w) && !/[(:–]\s*$/.test(all.slice(Math.max(0, i - 2), i))) return w;
+  if (i > 0 && /[A-Za-z0-9]['’]?$/.test(all.slice(i - 1, i))) return w;   // inside a word such as 2nd
+  return w[0].toUpperCase() + w.slice(1);
+});
+const TC_SEL = ".navitem span, header.top h1, header.top .crumb, .tabs button, .seg button, button.btn, .card > h3, .sh-head h3, .ctitle, .dtitle, .klab, .side .grp, .home-grid .lbl, .rep-title, .rtitle";
+const fixText = (el) => { for (const n of el.childNodes) if (n.nodeType === 3 && n.nodeValue.trim()) { const v = tc(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; } };
+const fixTree = (el) => { if (el.matches?.(TC_SEL)) fixText(el); el.querySelectorAll?.(TC_SEL).forEach(fixText); };
+if (typeof MutationObserver !== "undefined" && typeof document !== "undefined") {
+  new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) { if (n.nodeType === 1) fixTree(n); else if (n.nodeType === 3 && n.parentElement?.matches(TC_SEL)) fixText(n.parentElement); } })
+    .observe(document.documentElement, { childList: true, subtree: true });
+}

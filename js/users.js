@@ -3,6 +3,7 @@
 import * as Auth from "./auth.js";
 import { h, card, btn, toast, sheet, confirmBox } from "./ui.js";
 import { kpiCards } from "./prodcharts.js";
+import { MODULES, LEVELS, defaults } from "./access.js";
 
 export const ROLES = [
   ["admin", "Administrator", "Everything, plus user enrollment, Master data structure and unlocking row order"],
@@ -32,10 +33,22 @@ function userSheet(u, done) {
   const what = h("p", { class: "small muted" }, "");
   const desc = () => { what.textContent = ROLES.find((r) => r[0] === role.value)?.[2] || ""; }; role.onchange = desc; desc();
   const self = u?.id && u.id === me;
+  // module access (enrolled users only): Role default / No access / View / Edit per module
+  const enrolled = u?.id && u.status !== "Not enrolled" && u.status !== "Invited";
+  const accSel = {}, accBox = h("div", { class: "access-grid" });
+  const lvlName = (k) => LEVELS.find((x) => x[0] === k)?.[1] || k;
+  const fillAcc = (cur) => { accBox.replaceChildren(...MODULES.flatMap(([m, l]) => { const d = defaults(role.value)[m];
+    const sl = accSel[m] = h("select", { disabled: role.value === "admin" || self, "data-mod": m }, h("option", { value: "default" }, `Role default (${lvlName(role.value === "admin" ? "edit" : d)})`), ...LEVELS.map(([k, n]) => h("option", { value: k, selected: cur?.[m] === k }, n)));
+    return [h("span", {}, l), sl]; })); };
+  let accNow = {};
+  if (enrolled) { fillAcc({}); Auth.rpc("admin_user_access", { p_id: u.id }).then((a) => { accNow = a || {}; fillAcc(accNow); }).catch(() => accBox.prepend(h("p", { class: "small badtxt", style: "grid-column:1/-1" }, "Access settings need the latest server update (migration 034)."))); }
+  const roleChange = role.onchange; role.onchange = () => { roleChange?.(); if (enrolled) { const cur = Object.fromEntries(Object.entries(accSel).map(([m, e]) => [m, e.value])); fillAcc(cur); } };
   if (self) { role.disabled = true; active.disabled = true; }
   const body = h("div", {}, h("div", { class: "form" }, f("Email", email, isNew ? "The address they sign in with" : ""), f("Full name", name), f("Role", role), f("Position", pos), f("Department", dept), dl, f("Phone", phone)), what,
     u && u.status !== "Not enrolled" && u.status !== "Invited" ? h("label", { class: "row", style: "gap:8px;margin-top:6px" }, active, "Access is active", self ? h("span", { class: "muted small" }, " (you cannot remove your own access)") : "") : "",
-    isNew ? h("p", { class: "small muted" }, "If this email already has an account, access starts now. If not, they are invited: access starts the first time they create an account with this email.") : "");
+    enrolled ? h("div", { class: "acc" }, h("h4", { style: "margin:14px 0 2px" }, "Module Access"), h("p", { class: "small muted" }, "No Access hides the module; View shows it without changes; Edit allows entries. Registers stay readable to everyone because the entry screens pick from them; changing them needs Master Data = Edit. Administrators always have Edit."), accBox) : "",
+    !enrolled && !isNew ? h("p", { class: "small muted" }, "Module access can be set once the person has signed in.") : "",
+    isNew ? h("p", { class: "small muted" }, "Module access can be set after their first sign-in. If this email already has an account, access starts now. If not, they are invited: access starts the first time they create an account with this email.") : "");
   const save = async (close) => {
     if (!name.value.trim()) return toast("Enter the full name", true);
     try {
@@ -44,6 +57,8 @@ function userSheet(u, done) {
         toast(r === "enrolled" ? "Enrolled: they can sign in now" : "Invited: access starts at their first sign-in with this email");
       } else {
         await Auth.rpc("admin_update_user", { p_id: u.id, p_full_name: name.value.trim(), p_role: role.value, p_position: pos.value.trim() || null, p_department: dept.value.trim() || null, p_phone: phone.value.trim() || null, p_active: active.checked });
+        if (enrolled && !self && role.value !== "admin") { const acc = Object.fromEntries(Object.entries(accSel).map(([m, e]) => [m, e.value]).filter(([, v]) => v !== "default"));
+          await Auth.rpc("admin_set_access", { p_id: u.id, p_access: acc }); }
         toast("User updated");
       }
       close(); done();

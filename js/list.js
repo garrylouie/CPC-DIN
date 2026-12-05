@@ -4,6 +4,7 @@ import { S as SC } from "./fields.js";
 import { fieldsSheet, saveLayout } from "./fieldsui.js";
 import * as DB from "./db.js";
 import * as Auth from "./auth.js";
+import { canWriteTable } from "./access.js";
 import { h, btn, toast, confirmBox } from "./ui.js";
 import { formSheet, show } from "./forms.js";
 import { importSheet } from "./imp.js";
@@ -80,7 +81,7 @@ export function listView(t, opts = {}) {
     const c = getSort(), cf = c && fields.find((f) => f.n === c.n);
     const custom = manualOk && !cf && (rowMode || rowOrder().length);
     const sorted = custom ? rows.sort(byOrder) : cf ? rows.sort((a, b) => { const x = val(cf, a), y = val(cf, b); return (x < y ? -1 : x > y ? 1 : 0) * c.dir; }) : opts.sort ? rows.sort(opts.sort) : rows.sort((a, b) => labelOf(t, a).localeCompare(labelOf(t, b), undefined, { numeric: true }));
-    const shown = sorted.slice(0, 2000), canDel = opts.canDelete !== false;
+    const shown = sorted.slice(0, 2000), canDel = opts.canDelete !== false && canWriteTable(t);
     for (const id of [...sel]) if (!DB.live(t).some((r) => r.id === id)) sel.delete(id);
     delSel.style.display = sel.size && canDel ? "" : "none"; delSel.textContent = `Delete selected (${sel.size})`;
     const all = h("input", { type: "checkbox", title: "Select all shown", checked: shown.length > 0 && shown.every((r) => sel.has(r.id)), onclick: (e) => { e.stopPropagation(); shown.forEach((r) => (e.target.checked ? sel.add(r.id) : sel.delete(r.id))); draw(); } });
@@ -108,6 +109,7 @@ export function listView(t, opts = {}) {
   q.addEventListener("input", draw);
   const unsub = DB.subscribe((x) => { if (!root.isConnected) return unsub(); if (x === t) draw(); });
   const nb = btn("+ New", () => formSheet(t, null, { ...(opts.form || {}), defaults: opts.defaults?.(), onSaved: draw, next: opts.next }), "primary"); nb.setAttribute("data-new", "");
+  if (!canWriteTable(t)) { root.classList.add("ro"); root.append(h("div", { class: "bar" }, q, h("span", { class: "chip" }, "View Only"), ...(opts.extra || [])), body); draw(); requestAnimationFrame(fit); setTimeout(fit, 300); return root; }
   root.append(h("div", { class: "bar" }, q, nb,
     delSel, arrBtn, lockBtn, (() => { const b = btn("Arrange columns", () => { arrange = !arrange; b.classList.toggle("on", arrange); b.textContent = arrange ? "Done arranging" : "Arrange columns"; draw(); }); return b; })(), btn("Fields", () => fieldsSheet(t, draw)), opts.imp === false ? null : btn("Excel", () => importSheet(t, { ...(opts.imp || {}), after: draw })), ...(opts.extra || [])), body);
   draw(); requestAnimationFrame(fit); setTimeout(fit, 300); return root;

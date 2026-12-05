@@ -270,3 +270,18 @@ tbody tr:hover { background:var(--hover); } th.over, tr.dragrow.over td { backgr
 .ustat.Invited { color:var(--warm); border-color:color-mix(in srgb, var(--warm) 45%, transparent); background:color-mix(in srgb, var(--warm) 8%, transparent); }
 .ustat.Not.enrolled, .ustat.Pending { color:var(--bad); border-color:color-mix(in srgb, var(--bad) 40%, transparent); background:color-mix(in srgb, var(--bad) 6%, transparent); }
 #printroot, #printroot * { color-scheme:light; }
+.list.ro td.acts .x{display:none}
+/* v0.2.61 filter bar and reports */
+.fbar { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:flex-end; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 14px; margin-bottom:14px; box-shadow:var(--shadow); }
+.fbar label { display:flex; flex-direction:column; gap:4px; }
+.fbar label > span { font-size:11px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+.fbar select { min-width:140px; }
+.rep-list { display:flex; flex-direction:column; }
+.rep-row { display:flex; justify-content:space-between; align-items:center; gap:14px; padding:12px 2px; border-top:1px solid var(--line); }
+.rep-row:first-child { border-top:0; }
+.rtitle { font-weight:600; color:var(--ink); margin-bottom:2px; }
+.rep-btns { display:flex; gap:8px; flex:none; }
+.rep-row select { margin-left:4px; }
+.access-grid { display:grid; grid-template-columns:1fr auto; gap:6px 12px; align-items:center; margin-top:6px; }
+.access-grid select { min-width:140px; }
+@media (max-width:759px){ .rep-row { flex-direction:column; align-items:flex-start; } .fbar select { min-width:120px; } }

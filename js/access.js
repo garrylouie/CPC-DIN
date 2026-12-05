@@ -1,0 +1,28 @@
+// Module access on this device: None / View / Edit per module, as the server gave it at the last sign-in (kept for offline use).
+// The server enforces the same rule (migration 034); this only hides or locks screens so people are not offered what the server will refuse.
+export const MODULES = [["production", "Material Movement"], ["equipment", "Equipment"], ["shipping", "Shipping"], ["supply", "Supply Chain"], ["manpower", "Manpower"], ["master", "Master Data"]];
+export const LEVELS = [["none", "No Access"], ["view", "View"], ["edit", "Edit"]];
+const TM = {
+  production: ["trip_ticket", "ticket_booklet", "mpd_production", "shift_lineup", "shift_log", "shift_lock", "reclaim_instruction", "rain_log"],
+  equipment: ["unit_status", "smr_reading", "work_order", "pm_extension", "bh_shift_log", "eur"],
+  shipping: ["nomination", "draft_survey_report", "lct_trip", "lct_trip_load", "nomination_eta", "shift_attendance", "turnover_report", "sof_event", "vessel_position", "craft_deployment", "craft_sof", "craft_rob", "craft_engine_log"],
+  supply: ["fuel_move", "fuel_dip", "fuel_txn"],
+  manpower: ["hr_person", "hr_leave_credit", "hr_attendance", "hr_ot", "hr_leave", "hr_cutoff", "hr_headcount", "hr_compliance", "hr_incident", "hr_appraisal", "hr_op_hours", "shift_day"] };
+const T2M = {}; for (const [m, ts] of Object.entries(TM)) for (const t of ts) T2M[t] = m;
+/** the module a table belongs to; registers count as Master Data */
+export const moduleOf = (t) => T2M[t] || "master";
+/** sidebar routes → module */
+export const ROUTE_MODULE = { production: "production", equipment: "equipment", smd: "shipping", scm: "supply", manpower: "manpower" };
+const AK = "cpcdin_access";
+export const defaults = (role) => Object.fromEntries(MODULES.map(([m]) => [m, !role ? "none" : role === "viewer" ? "view" : "edit"]));
+export function current() {
+  const role = localStorage.getItem("cpcdin_role");
+  if (role === "admin") return defaults("admin");
+  let a = null; try { a = JSON.parse(localStorage.getItem(AK) || "null"); } catch {}
+  return { ...defaults(role), ...(a || {}) };
+}
+export const keep = (a) => (a ? localStorage.setItem(AK, JSON.stringify(a)) : localStorage.removeItem(AK));
+export const level = (m) => current()[m] || "none";
+export const canView = (m) => level(m) !== "none";
+export const canEdit = (m) => level(m) === "edit";
+export const canWriteTable = (t) => canEdit(moduleOf(t));

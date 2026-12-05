@@ -2,6 +2,7 @@
 import * as DB from "./db.js";
 import { h, card, btn } from "./ui.js";
 import { listView } from "./list.js";
+import { reportsPage } from "./reports.js";
 import { formSheet } from "./forms.js";
 import { span, shiftSpan, fmtT, fmtD, ODO_T, isFlex } from "./rules.js";
 import { today, n0, n2, cap, isNum } from "./util.js";
@@ -198,11 +199,23 @@ function dashboard(root) {
 }
 
 export function equipmentPage(root) {
-  const MODS = [["dash", "Dashboard"], ["eur", "EUR"]];
+  const MODS = [["dash", "Dashboard"], ["eur", "EUR"], ["reports", "Reports"]];
   const tabs = h("div", { class: "tabs" }), body = h("div", {});
   const draw = () => { const m = MODS.some((x) => x[0] === pref("eq_mod2", "dash")) ? pref("eq_mod2", "dash") : "dash";
     tabs.replaceChildren(...MODS.map(([k, l]) => h("button", { class: k === m ? "on" : "", onclick: () => { setPref("eq_mod2", k); draw(); } }, l)));
     const pane = h("div", {}); body.replaceChildren(pane);
-    if (m === "dash") dashboard(pane); else eurTab(pane); };
+    if (m === "dash") dashboard(pane); else if (m === "reports") reportsPage(pane, "equipment"); else eurTab(pane); };
   root.append(tabs, body); draw();
+}
+
+/** KPIs per planned equipment type for a date range (for Reports): [{ ty, units, plan, opc, stby, bd, T, MA, UA, EU, ld, low }] */
+export function typeKpis(from, to) {
+  const rows = DB.live("eur").filter((r) => r.eur_date >= from && r.eur_date <= to), U = unitKpis(rows, from, to), by = {};
+  for (const o of Object.values(U)) if (PLAN[o.ty]) (by[o.ty] ||= []).push(o);
+  return Object.entries(by).sort().map(([ty, L]) => { const o = tot(L, ty); return { ...o, ...kp(o) }; });
+}
+/** per-unit KPIs for a date range (for Reports) */
+export function unitRows(from, to) {
+  const rows = DB.live("eur").filter((r) => r.eur_date >= from && r.eur_date <= to), U = unitKpis(rows, from, to);
+  return Object.entries(U).filter(([, o]) => PLAN[o.ty]).map(([id, o]) => ({ unit: unit(id)?.unit_no || id, ...o, ...kp(o) })).sort((a, b) => a.ty.localeCompare(b.ty) || String(a.unit).localeCompare(String(b.unit)));
 }
