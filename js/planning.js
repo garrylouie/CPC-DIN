@@ -167,27 +167,43 @@ export function sequence(PY, blocks) {
     short += need; }
   return { byBlock: by, short };
 }
-function mapSvg(area, blocks, seq) {
-  const MX = 109500, MY = 110600, G = GEO.rc, whole = area === "parcel", all = whole ? G.boundary.ring : G.blocks.flatMap((b) => b.ring);
-  const x0 = Math.min(...all.map((p) => p[0])), x1 = Math.max(...all.map((p) => p[0])), y0 = Math.min(...all.map((p) => p[1])), y1 = Math.max(...all.map((p) => p[1]));
-  const pad = whole ? 160 : 40, W = (x1 - x0) * MX + 2 * pad, H = (y1 - y0) * MY + 2 * pad, X = (p) => ((p[0] - x0) * MX + pad).toFixed(1), Y = (p) => ((y1 - p[1]) * MY + pad).toFixed(1), path = (r, close) => "M" + r.map((p) => X(p) + " " + Y(p)).join("L") + (close ? "Z" : "");
-  const fs = Math.max(11, W / 60), halo = "paint-order:stroke;stroke:var(--card);stroke-width:4px", out = [`<svg viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" class="planmap${whole ? " tall" : ""}" role="img" aria-label="${esc(whole ? G.boundary.name : G.name)} map">`];
-  out.push(`<path d="${path(G.boundary.ring, true)}" fill="none" style="stroke:var(--c3)" stroke-width="${whole ? 10 : 4}"><title>${esc(G.boundary.name)}: ${n0(G.boundary.ha)} ha</title></path>`);
-  if (!whole) for (const l of G.lines) out.push(`<path d="${path(l)}" fill="none" style="stroke:var(--c-ink2)" stroke-width="1" opacity=".45"/>`);
-  for (const g of G.blocks) { const b = blocks.find((x) => x.name === g.name), s = b && seq.byBlock[b.id], res = num(b?.resource_wmt), f = res ? Math.min(1, (s?.wmt || 0) / res) : 0, cx = (g.ring[0][0] + g.ring[1][0]) / 2, cy = (g.ring[0][1] + g.ring[2][1]) / 2;
-    out.push(`<path d="${path(g.ring, true)}" style="fill:var(--c1);stroke:var(--c-ink)" fill-opacity="${(0.06 + 0.3 * f).toFixed(2)}" stroke-width="${whole ? 5 : 2}"><title>${esc(g.name)}: ${n0(res)} WMT remaining, ${n0(s?.wmt || 0)} WMT planned</title></path>`);
-    if (whole) out.push(`<text x="${X([cx])}" y="${(+Y([0, cy]) + fs * 0.35).toFixed(1)}" text-anchor="middle" font-size="${fs.toFixed(1)}" font-weight="700" style="fill:var(--c-ink);${halo}">${esc(g.name.replace("Block ", ""))}</text>`);
-    else out.push(`<text x="${X([cx])}" y="${(+Y([0, cy]) - fs * 0.9).toFixed(1)}" text-anchor="middle" font-size="${(fs * 1.15).toFixed(1)}" font-weight="700" style="fill:var(--c-ink);${halo}">${esc(g.name)}${b?.seq ? " · #" + b.seq : ""}</text>`,
-      `<text x="${X([cx])}" y="${(+Y([0, cy]) + fs * 0.4).toFixed(1)}" text-anchor="middle" font-size="${fs.toFixed(1)}" style="fill:var(--c-ink);${halo}">${g.ha} ha · ${n0(res)} WMT</text>`,
-      `<text x="${X([cx])}" y="${(+Y([0, cy]) + fs * 1.7).toFixed(1)}" text-anchor="middle" font-size="${fs.toFixed(1)}" style="fill:var(--c-ink);${halo}">${s?.wmt ? `planned ${n0(s.wmt)} (${Math.round(f * 100)}%)` : "not in plan"}</text>`); }
-  if (whole) out.push(`<text x="${(W / 2).toFixed(0)}" y="${(pad * 0.55).toFixed(0)}" text-anchor="middle" font-size="${(fs * 1.2).toFixed(1)}" font-weight="700" style="fill:var(--c-ink)">${esc(G.boundary.name)} · ${n0(G.boundary.ha)} ha</text>`);
-  const bar = whole ? 1000 : 200; out.push(`<path d="M${pad} ${(H - 14).toFixed(0)}h${bar}" style="stroke:var(--c-ink)" stroke-width="${whole ? 8 : 3}"/><text x="${pad + bar + 12}" y="${(H - 6).toFixed(0)}" font-size="${fs.toFixed(1)}" style="fill:var(--c-ink2)">${bar >= 1000 ? bar / 1000 + " km" : bar + " m"}</text><text x="${(W - pad * 0.4).toFixed(0)}" y="${(pad * 0.7).toFixed(0)}" text-anchor="end" font-size="${fs.toFixed(1)}" style="fill:var(--c-ink2)">N ↑</text></svg>`);
-  const d = h("div", { class: "planmap-box" + (whole ? " tall" : "") }); d.innerHTML = out.join(""); return d;
+const TILE = (z, y, x) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+/** One map: South Pit blocks on satellite imagery (web-mercator tiles, zoom 17) with an inset of the whole MPSA (zoom 14). Tiles that cannot load are dropped, leaving the line map. */
+function mapSvg(blocks, seq) {
+  const G = GEO.rc, Z = 17, ZI = 14, T = 256, B = G.boundary;
+  const mx = (lon, z) => ((lon + 180) / 360) * T * 2 ** z, my = (lat, z) => ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * T * 2 ** z;
+  const tiles = (x0, y0, w, hh, z) => { const o = []; for (let tx = Math.floor(x0 / T); tx <= Math.floor((x0 + w) / T); tx++) for (let ty = Math.floor(y0 / T); ty <= Math.floor((y0 + hh) / T); ty++) o.push(`<image href="${TILE(z, ty, tx)}" crossorigin="anonymous" x="${(tx * T - x0).toFixed(1)}" y="${(ty * T - y0).toFixed(1)}" width="${T + 0.6}" height="${T + 0.6}"/>`); return o.join(""); };
+  const ext = (pts, z) => { const xs = pts.map((p) => mx(p[0], z)), ys = pts.map((p) => my(p[1], z)); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
+  // inset frame (whole tenement), native zoom-14 pixels
+  const ie = ext(B.ring, ZI), ip = 16, ix0 = ie[0] - ip, iy0 = ie[1] - ip - 20, iw = ie[2] - ie[0] + 2 * ip, ih = ie[3] - ie[1] + 2 * ip + 20;
+  // main frame: the blocks, with room on the right for the inset
+  const me = ext(G.blocks.flatMap((g) => g.ring), Z), pad = 46, x0 = me[0] - pad, y0 = me[1] - pad, W = me[2] - me[0] + 2 * pad + iw + 28, H = Math.max(me[3] - me[1] + 2 * pad, ih + 60);
+  const X = (p) => (mx(p[0], Z) - x0).toFixed(1), Y = (p) => (my(p[1], Z) - y0).toFixed(1), path = (r, close, fx = X, fy = Y) => "M" + r.map((p) => fx(p) + " " + fy(p)).join("L") + (close ? "Z" : "");
+  const halo = "paint-order:stroke;stroke:rgba(0,0,0,.8);stroke-width:3.5px;fill:#fff", mpp = (40075016.686 * Math.cos((G.blocks[0].ring[0][1] * Math.PI) / 180)) / (T * 2 ** Z), bar = 200 / mpp;
+  const out = [`<svg viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" class="planmap" role="img" aria-label="${esc(G.name)} on satellite imagery, with an inset of ${esc(B.name)}">`, `<rect width="100%" height="100%" fill="#2b3440"/>`, tiles(x0, y0, W, H, Z)];
+  out.push(`<path d="${path(B.ring, true)}" fill="none" stroke="#FFD23F" stroke-width="3"><title>${esc(B.name)}: ${n0(B.ha)} ha</title></path>`);
+  for (const l of G.lines) out.push(`<path d="${path(l)}" fill="none" stroke="#fff" stroke-width="1" opacity=".55"/>`);
+  for (const g of G.blocks) { const b = blocks.find((x) => x.name === g.name), s = b && seq.byBlock[b.id], res = num(b?.resource_wmt), f = res ? Math.min(1, (s?.wmt || 0) / res) : 0, cx = (g.ring[0][0] + g.ring[1][0]) / 2, cy = (g.ring[0][1] + g.ring[2][1]) / 2, ty = +Y([0, cy]);
+    out.push(`<path d="${path(g.ring, true)}" fill="#4DA3FF" fill-opacity="${(0.08 + 0.37 * f).toFixed(2)}" stroke="#fff" stroke-width="2"><title>${esc(g.name)}: ${n0(res)} WMT remaining, ${n0(s?.wmt || 0)} WMT planned</title></path>`,
+      `<text x="${X([cx])}" y="${(ty - 14).toFixed(1)}" text-anchor="middle" font-size="17" font-weight="700" style="${halo}">${esc(g.name)}${b?.seq ? " · #" + b.seq : ""}</text>`,
+      `<text x="${X([cx])}" y="${(ty + 5).toFixed(1)}" text-anchor="middle" font-size="13" style="${halo}">${g.ha} ha · ${n0(res)} WMT</text>`,
+      `<text x="${X([cx])}" y="${(ty + 23).toFixed(1)}" text-anchor="middle" font-size="13" style="${halo}">${s?.wmt ? `planned ${n0(s.wmt)} (${Math.round(f * 100)}%)` : "not in plan"}</text>`); }
+  out.push(`<path d="M16 ${(H - 18).toFixed(0)}h${bar.toFixed(1)}" stroke="#fff" stroke-width="4"/><text x="${(bar + 24).toFixed(0)}" y="${(H - 13).toFixed(0)}" font-size="13" style="${halo}">200 m</text>`,
+    `<text x="16" y="34" font-size="15" font-weight="700" style="${halo}">N ↑</text>`, `<text x="${(W - 10).toFixed(0)}" y="${(H - 8).toFixed(0)}" text-anchor="end" font-size="10" style="${halo}">Imagery © Esri and its data providers</text>`);
+  // inset: whole tenement, with the main frame marked
+  const k = 2 ** (ZI - Z), IX = (p) => (mx(p[0], ZI) - ix0).toFixed(1), IY = (p) => (my(p[1], ZI) - iy0).toFixed(1), ox = W - iw - 14, oy = 14;
+  out.push(`<svg x="${ox.toFixed(0)}" y="${oy}" width="${iw.toFixed(0)}" height="${ih.toFixed(0)}" viewBox="0 0 ${iw.toFixed(0)} ${ih.toFixed(0)}" class="planmap-inset"><rect width="100%" height="100%" fill="#2b3440"/>`, tiles(ix0, iy0, iw, ih, ZI),
+    `<path d="${path(B.ring, true, IX, IY)}" fill="#FFD23F" fill-opacity=".08" stroke="#FFD23F" stroke-width="2"/>`,
+    ...G.blocks.map((g) => `<path d="${path(g.ring, true, IX, IY)}" fill="#4DA3FF" fill-opacity=".35" stroke="#fff" stroke-width=".8"/>`),
+    `<rect x="${(x0 * k - ix0).toFixed(1)}" y="${(y0 * k - iy0).toFixed(1)}" width="${(W * k).toFixed(1)}" height="${(H * k).toFixed(1)}" fill="none" stroke="#FF4D4D" stroke-width="2"/>`,
+    `<text x="${(iw / 2).toFixed(0)}" y="17" text-anchor="middle" font-size="11.5" font-weight="700" style="${halo}">${esc(B.name)}</text><text x="${(iw / 2).toFixed(0)}" y="31" text-anchor="middle" font-size="10.5" style="${halo}">${n0(B.ha)} ha · red = this map</text>`,
+    `<rect x=".75" y=".75" width="${(iw - 1.5).toFixed(1)}" height="${(ih - 1.5).toFixed(1)}" fill="none" stroke="#fff" stroke-width="1.5"/></svg></svg>`);
+  const d = h("div", { class: "planmap-box" }); d.innerHTML = out.join(""); d.querySelectorAll("image").forEach((i) => i.addEventListener("error", () => i.remove())); return d;
 }
 function blocksTab(root, PY, redraw) {
   const blocks = DB.live("mine_block").filter((b) => b.active !== false).sort((a, b) => (num(a.seq) || 99) - (num(b.seq) || 99) || String(a.name).localeCompare(String(b.name)));
   if (!blocks.length) return root.append(card("Mine Blocks", h("p", { class: "muted" }, "No mine blocks yet. Add them under Master Data → ENV / MPE → Mine Blocks (name, area, remaining resource, mining sequence).")));
-  const S = sequence(PY, blocks), X = months(PY), res = blocks.reduce((a, b) => a + num(b.resource_wmt), 0), plan = blocks.reduce((a, b) => a + S.byBlock[b.id].wmt, 0) + S.short, area = pref("plan_map", "rc") === "parcel" ? "parcel" : "rc", SH = shippable(PY);
+  const S = sequence(PY, blocks), X = months(PY), res = blocks.reduce((a, b) => a + num(b.resource_wmt), 0), plan = blocks.reduce((a, b) => a + S.byBlock[b.id].wmt, 0) + S.short, SH = shippable(PY);
   const asOf = blocks.map((b) => b.resource_as_of).filter(Boolean).sort().pop(), seqIn = {};
   const saveSeq = async () => { try { const ops = blocks.filter((b) => num(seqIn[b.id].value) !== num(b.seq)).map((b) => [{ seq: num(seqIn[b.id].value) }, b]); if (!ops.length) return toast("No changes to save"); await DB.saveMany("mine_block", ops); toast("Mining sequence saved"); redraw(); } catch (e) { toast(e.message, true); } };
   const used = X.filter((m) => blocks.some((b) => S.byBlock[b.id].m[m.p]));
@@ -196,8 +212,8 @@ function blocksTab(root, PY, redraw) {
     kpiCards([{ label: "Shippable Ore", value: n0(SH.total), unit: "WMT", sub: `resource + ${PY - 1} ending stock ${n0(SH.open)}` }, { label: "Remaining Resource", value: n0(res), unit: "WMT", sub: `${blocks.length} block(s), in situ` }, { label: `${PY} Ore Target`, value: n0(plan), unit: "WMT", sub: plan ? `${Math.round((plan / res) * 100)}% of the resource` : "save the Operations Plan first" },
       { label: `Remaining After ${PY}`, value: n0(Math.max(0, res - plan)), unit: "WMT", sub: S.short > 0 ? `plan exceeds the resource by ${n0(S.short)} WMT` : "", tone: S.short > 0 ? "bad" : "" }, { label: "Mine Life at Plan Rate", value: plan ? (res / plan).toFixed(1) : "–", unit: plan ? "years" : "", sub: "remaining resource ÷ yearly ore target" }]),
     S.short > 0 ? h("div", { class: "xgaps", role: "status" }, h("b", {}, "Plan exceeds resource "), `The ${PY} ore target is ${n0(S.short)} WMT more than the blocks hold. Lower the target or add resource (new blocks, updated estimates).`) : "",
-    card("Map", h("div", { class: "bar" }, h("div", { class: "seg" }, [["rc", "South Pit Blocks"], ["parcel", "Parcel 2 (MPSA)"]].map(([k, l]) => h("button", { class: k === area ? "on" : "", onclick: () => { setPref("plan_map", k); redraw(); } }, l)))), mapSvg(area, blocks, S),
-      h("p", { class: "muted small" }, `Copper line: ${GEO.rc.boundary.name} boundary (${n0(GEO.rc.boundary.ha)} ha, from the KMZ). Block outlines are approximate: edges from the clipped active-area linework, heights from the stated block areas. Darker fill = more of the block mined in the plan. North Pit has no outline in the files. Casiguran is left out until its confirmation drilling is done.`)),
+    card("Map", mapSvg(blocks, S),
+      h("p", { class: "muted small" }, `Yellow line: ${GEO.rc.boundary.name} boundary (${n0(GEO.rc.boundary.ha)} ha, from the KMZ); the inset shows the whole tenement. Satellite imagery loads when online and is kept for offline use once viewed; its date is not the survey date. Block outlines are approximate: edges from the clipped active-area linework, heights from the stated block areas. Stronger blue = more of the block mined in the plan. North Pit has no outline in the files. Casiguran is left out until its confirmation drilling is done.`)),
     card(`Blocks and ${PY} Sequence`, h("div", { class: "tbl" }, h("table", { class: "rep-t small" },
       h("thead", {}, h("tr", {}, ["Sequence", "Block", "Pit", "Area (ha)", "Resource (WMT)", `Planned ${PY} (WMT)`, "Months", "Remaining after", "Depleted"].map((x, i) => h("th", { class: i > 2 ? "r" : "" }, x)))),
       h("tbody", {}, blocks.map((b) => { const o = S.byBlock[b.id], r = num(b.resource_wmt); seqIn[b.id] = h("input", { type: "number", min: 1, value: b.seq || "", style: "width:64px", disabled: ro(), "aria-label": `${b.name} sequence` });
