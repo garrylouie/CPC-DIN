@@ -312,3 +312,4 @@ tbody tr:hover { background:var(--hover); } th.over, tr.dragrow.over td { backgr
 @media (max-width:759px) { .xdash .cgrid { grid-template-columns:1fr; } .xcards { grid-template-columns:repeat(2, minmax(0,1fr)); } }
 .plan-grid input[type=number]{padding:4px 6px}.plan-grid td{padding-top:4px;padding-bottom:4px}
 .planmap-box{border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:6px;max-width:1040px}.planmap{width:100%;height:auto;display:block;font-family:inherit}
+.plan-grid input[type=text],.plan-grid select{padding:4px 6px;font-size:12px;max-width:100%}.plan-grid .btn,.plan-grid button{padding:2px 8px}
