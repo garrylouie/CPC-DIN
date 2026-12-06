@@ -1,5 +1,6 @@
 // Compact dashboards: one filter bar (Year, Month, Contractor, Material) drives one set of cards and charts.
 // Used by the Executive Dashboard and the Material Movement dashboard; the filters are shared and kept on this device.
+import { shipAlloc } from "./tf.js";
 import * as DB from "./db.js";
 import { h, card } from "./ui.js";
 import { monthly, kpiCards, bars, lines, panelT, legend, C, yearNow, onYear, section } from "./prodcharts.js";
@@ -41,7 +42,7 @@ export function prodMonths(F = filters()) {
 /** shipped B/L WMT per month of the year (month of sailing, else completion) */
 export function shipMonths(year) {
   const by = {};
-  for (const r of DB.live("nomination")) { const d = String(r.sailed_at || r.completed_at || "").slice(0, 7); if (!d.startsWith(year + "-") || !(+r.bl_qty_wmt > 0)) continue; const o = (by[d] ||= { wmt: 0, n: 0 }); o.wmt += +r.bl_qty_wmt; o.n++; }
+  for (const a of shipAlloc()) { if (!a.p.startsWith(year + "-")) continue; const o = (by[a.p] ||= { wmt: 0, n: 0 }); o.wmt += a.wmt; if (a.last) o.n++; }
   return by;
 }
 const sumO = (ms) => ms.reduce((a, m) => ({ ore: a.ore + m.o.ore, waste: a.waste + m.o.waste, lim: a.lim + m.o.lim, sap: a.sap + m.o.sap, trips: a.trips + m.o.trips, days: a.days + m.days }), { ore: 0, waste: 0, lim: 0, sap: 0, trips: 0, days: 0 });

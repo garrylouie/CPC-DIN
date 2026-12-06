@@ -1,7 +1,7 @@
 // Executive Dashboard (v0.2.62): Production, Ore Inventory and Shipments, Fuel, Safety, with ranked insights.
 // Filters: Year (the top-bar year), Period (Month / Quarter / Year to Date / Full Year), Compare With (Plan / Previous Period / Same Period Last Year).
 // Every card shows the period value and the year to date; every chart shows Jan–Dec of the year with the period's months highlighted.
-import { prodRows } from "./tf.js";
+import { prodRows, shipAlloc, directOf } from "./tf.js";
 import * as DB from "./db.js";
 import { h, card, toast } from "./ui.js";
 import { bars, lines, panelT, legend, C, yearNow, onYear } from "./prodcharts.js";
@@ -42,14 +42,15 @@ export function filters() {
 /* ---------- data, per month ---------- */
 function model(Y) {
   const ys = [String(+Y - 1), String(Y)], M = {};
-  const mo = (p) => (M[p] ||= { ore: 0, waste: 0, lim: 0, mar: 0, sap: 0, un: 0, prodRows: 0, ship: 0, shipN: 0, shipG: {}, dl: 0, mine: 0, marine: 0, bal: null, mh: 0, lti: 0, mtc: 0, fac: 0, nm: 0, pd: 0, safety: false, plan: {} });
+  const mo = (p) => (M[p] ||= { ore: 0, waste: 0, lim: 0, mar: 0, sap: 0, un: 0, prodRows: 0, direct: 0, ship: 0, shipN: 0, shipG: {}, dl: 0, mine: 0, marine: 0, bal: null, mh: 0, lti: 0, mtc: 0, fac: 0, nm: 0, pd: 0, safety: false, plan: {} });
   for (const r of prodRows()) { const p = String(r.period || "").slice(0, 7); if (!ys.includes(p.slice(0, 4))) continue;
     const x = mo(p), lim = num(r.limonite_wmt), sap = num(r.saprolite_wmt), mar = num(r.transition_wmt) + num(r.lowgrade_wmt), split = lim + sap + mar, ore = num(r.ore_wmt) || split;
-    x.ore += ore; x.lim += lim; x.sap += sap; x.mar += mar; x.un += Math.max(0, ore - split); x.waste += num(r.waste_wmt) + num(r.topsoil_wmt); x.prodRows++; }
+    x.ore += ore; x.lim += lim; x.sap += sap; x.mar += mar; x.un += Math.max(0, ore - split); x.waste += num(r.waste_wmt) + num(r.topsoil_wmt); x.direct += directOf(r); x.prodRows++; }
   const cls = new Map(DB.live("ore_classification").map((c) => [c.id, c]));
   const shipped = DB.live("nomination").filter((n) => n.state === "completed" && +n.bl_qty_wmt > 0);
-  for (const n of shipped) { const p = String(n.sailed_at || n.completed_at || "").slice(0, 7); if (!ys.includes(p.slice(0, 4))) continue;
-    const x = mo(p), g = cls.get(n.ore_class_id)?.material || "", q = +n.bl_qty_wmt; x.ship += q; x.shipN++;
+  const alloc = shipAlloc();
+  for (const a of alloc) { if (!ys.includes(a.p.slice(0, 4))) continue;
+    const x = mo(a.p), n = a.n, g = cls.get(n.ore_class_id)?.material || "", q = a.wmt; x.ship += q; if (a.last) x.shipN++;
     const o = (x.shipG[g] ||= { q: 0, niq: 0, feq: 0, gq: 0 }); o.q += q; if (+n.ni_pct > 0) { o.niq += q * n.ni_pct; o.feq += q * num(n.fe_pct); o.gq += q; } }
   // fuel: one site pool; marine = issued to a sea craft
   let bal = 0; const daily = {};
@@ -67,7 +68,7 @@ function model(Y) {
   // carry the fuel balance across months with no transaction
   let last = null; for (const y of ys) for (let i = 1; i <= 12; i++) { const p = `${y}-${pad(i)}`, x = mo(p); if (x.bal === null) x.bal = last; else last = x.bal; }
   const open = {}; for (const r of DB.live("ore_stock_open").filter((r) => String(r.year) === String(Y))) { const g = cls.get(r.class_id)?.material || ""; const o = (open[g] ||= { q: 0, niq: 0, feq: 0, gq: 0 }); o.q += num(r.wmt); if (+r.ni_pct > 0) { o.niq += num(r.wmt) * r.ni_pct; o.feq += num(r.wmt) * num(r.fe_pct); o.gq += num(r.wmt); } }
-  const noSail = shipped.filter((n) => !n.sailed_at).length;
+  const noSail = new Set(alloc.filter((a) => !a.dated).map((a) => a.n.id)).size;
   return { M: (p) => mo(p), open, hasOpen: Object.keys(open).length > 0, daily, noSail, shipped };
 }
 const sum = (D, ps, f) => ps.reduce((a, p) => a + f(D.M(p)), 0);
@@ -134,7 +135,7 @@ export function executive(root, go) {
     const lowSr = R.filter((p) => { const x = D.M(p); return x.ore > 10000 && x.waste / x.ore < 0.15; }); if (lowSr.length) { const x = D.M(lowSr[0]); insights.push(["amber", `Stripping ratio ${n2(x.waste / x.ore)} in ${MONL[+lowSr[0].slice(5) - 1]}`, `${n0(x.waste)} WMT waste vs ${n0(x.ore)} WMT ore. Confirm the waste tonnage with MPD.`]); }
     const odd = X.map((m) => m.p).filter((p) => p <= F.end).filter((p) => { const x = D.M(p), r = x.mine / (x.ore + x.waste); return x.mine > 20000 && (x.ore + x.waste === 0 || r > 1.6 * rateY); });
     if (odd.length) { const x = D.M(odd[0]); insights.push(["amber", `${MONL[+odd[0].slice(5) - 1]} production looks incomplete`, `${n0(x.ore + x.waste)} WMT moved while ${n0(x.mine)} L of mine fuel was issued (${n2(x.mine / (x.ore + x.waste))} L/WMT vs ${n2(rateY)} year average).`]); }
-    if (D.noSail) insights.push(["amber", `${D.noSail} shipment(s) without a sail date`, "They count in the month they were completed. Enter the sail dates in Completed Shipments."]);
+    if (D.noSail) insights.push(["amber", `${D.noSail} shipment(s) without a sail date`, "They have no draft survey dates either, so they count in the month they were completed. Enter the sail dates in Completed Shipments."]);
     if (fu.mine + fu.marine > 0) insights.push(["gray", `Marine fuel is ${Math.round((fu.marine / (fu.mine + fu.marine)) * 100)}% of issues`, `${n0(fu.marine)} L to sea crafts in ${F.label}; the mine rate excluding marine is ${n2(rate)} L/WMT.`]);
     /* data gaps */
     const fuelNoProd = X.map((m) => m.p).filter((p) => p <= F.end && D.M(p).mine > 20000 && !D.M(p).prodRows);
@@ -175,6 +176,7 @@ export function executive(root, go) {
       h("div", { class: "xcards" },
         xcard({ label: "Beginning", value: D.hasOpen ? n0(T.beg) : "–", unit: D.hasOpen ? "WMT" : "", sub: D.hasOpen ? `Start of ${MON[+R[0].slice(5) - 1]}` : `Enter ${F.Y} opening stock (GEO)`, chip: D.hasOpen ? "" : chip("No data") }),
         xcard({ label: "In: Mined", value: n0(T.inn), unit: "WMT", sub: `YTD ${n0(prY.ore)} WMT` }),
+        xcard({ label: "Direct Barging", value: n0(sum(D, R, (x) => x.direct)), unit: "WMT", sub: `pit to LCT, not stockpiled · ${T.out > 0 ? Math.round((sum(D, R, (x) => x.direct) / T.out) * 100) : 0}% of shipped` }),
         xcard({ label: "Out: Shipped", value: n0(T.out), unit: "WMT", sub: `${shipNR} shipment(s) · YTD ${n0(shipY)} WMT`, chip: F.cmp === "plan" ? vsPlan(T.out, planOf(D, R, "Ore shipped (WMT)")) : vsPrev(T.out, sum(D, F.prev, (x) => x.ship), F.cmp === "ly" ? "last year" : "previous") }),
         xcard({ label: "Ending", value: D.hasOpen ? n0(T.end) : "–", unit: D.hasOpen ? "WMT" : "", sub: nextQ ? `Next vessel needs ${n0(nextQ)} WMT` : "No vessel due in 30 days", chip: D.hasOpen && nextQ ? (T.end >= nextQ ? chip("Covers next vessel", "green") : chip("Below next vessel", "red")) : D.hasOpen ? "" : chip("No data"), tone: D.hasOpen && nextQ && T.end < nextQ ? "bad" : "" }),
         xcard({ label: "Vessels Due, 30 Days", value: String(due.length), sub: due.length ? `${n0(dueQ)} WMT to load · next ETA ${String(due[0].eta).slice(0, 10)}` : "None nominated", go: gp("smd", { cpcdin_smd_mod: "entry" }) })),
@@ -185,7 +187,7 @@ export function executive(root, go) {
         h("tfoot", {}, h("tr", {}, ["Total", D.hasOpen ? n0(T.beg) : "–", n0(T.inn), n0(T.out), D.hasOpen ? n0(T.end) : "–", "", ""].map((v, i) => h("th", { class: i ? "r" : "" }, v)))))),
       h("p", { class: "muted small" }, "Not assigned: production entered as total ore without a limonite / marginal / saprolite split, and shipments without an ore class. Grades come from the opening stock assays and each shipment's final assay."),
       h("div", { class: "cgrid" },
-        panelT(`Stock Movement by Month, ${F.Y}`, "WMT in (mined) and out (shipped) per month", "", bars(X, [{ name: "In", color: C[0], get: (m) => D.M(m.p).ore }, { name: "Out", color: C[2], get: (m) => D.M(m.p).ship }], "WMT", n0, null, opt), legend([[C[0], "In: mined"], [C[2], "Out: shipped"]])),
+        panelT(`Stock Movement by Month, ${F.Y}`, "WMT in (mined) and out (shipped, by draft survey date) per month", "", bars(X, [{ name: "In", color: C[0], get: (m) => D.M(m.p).ore }, { name: "Out", color: C[2], get: (m) => D.M(m.p).ship }], "WMT", n0, null, opt), legend([[C[0], "In: mined"], [C[2], "Out: shipped"]])),
         D.hasOpen ? panelT(`Ending Stock by Month, ${F.Y}`, "WMT at month end, all ore groups", "",
           lines(X, [{ name: "Ending", color: C[3], get: (m) => { if (m.p > now.slice(0, 7)) return NaN; const ps = X.map((x) => x.p).filter((p) => p <= m.p); return openQ + sum(D, ps, (x) => x.ore) - sum(D, ps, (x) => x.ship); } }], "WMT", n0, opt))
           : h("div", { class: "xempty" }, `Ending stock by month appears once the ${F.Y} opening ore stock is entered (Master Data → GEO → Opening Ore Stock).`)));
@@ -222,7 +224,7 @@ export function executive(root, go) {
     const insP = h("div", { class: "cpanel" }, h("div", { class: "ctitle" }, "Insights"), h("div", { class: "csub" }, "Ranked by importance · generated from the figures below"),
       insights.length ? h("ul", { class: "xins" }, insights.slice(0, 5).map(([t, ti, b]) => h("li", {}, chip({ red: "Action", amber: "Check", gray: "Note" }[t], t), h("div", {}, h("b", {}, ti), h("div", { class: "muted small" }, b))))) : h("p", { class: "muted small" }, "Nothing needs attention for this period."));
     body.replaceChildren(head, gaps.length ? h("div", { class: "xgaps", role: "status" }, h("b", {}, "Data gaps "), gaps.join(" · ") + ".") : "", fbar, insP, s1 || "", s2 || "", s3 || "", s4,
-      h("p", { class: "muted small xfoot" }, "WMT only. Ore = limonite + marginal + saprolite, corrected to the draft-survey truck factor where set (Planning → Baseline); waste includes topsoil. Stripping ratio = waste ÷ ore. Days of cover = balance ÷ average daily issue of the last 30 days. Mine fuel rate excludes sea crafts. LTIFR = LTI × 1,000,000 ÷ man-hours. Status: green ≥ 95% of plan, amber 85–95%, red below 85%."));
+      h("p", { class: "muted small xfoot" }, "WMT only. Ore = limonite + marginal + saprolite, corrected to the draft-survey truck factor where set (Planning → Baseline); waste includes topsoil. Shipments count in the months they were loaded (draft survey dates). Stripping ratio = waste ÷ ore. Days of cover = balance ÷ average daily issue of the last 30 days. Mine fuel rate excludes sea crafts. LTIFR = LTI × 1,000,000 ÷ man-hours. Status: green ≥ 95% of plan, amber 85–95%, red below 85%."));
 
     /* one-page PDF */
     async function pdf(b) {

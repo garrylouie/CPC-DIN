@@ -2,7 +2,7 @@
 // and the three annual programs: ASDMP (social development), AEPEP (environment) and ASHP (safety and health).
 // Monthly targets live in plan_target (the Executive Dashboard reads them). Peso budgets live in plan_budget / plan_cost, which the server shows only to
 // Admin, OM, RMM and the superintendent of the program's department.
-import { prodRows, tfOf, dsrTf } from "./tf.js";
+import { prodRows, tfOf, dsrTf, shipAlloc } from "./tf.js";
 import * as DB from "./db.js";
 import * as Auth from "./auth.js";
 import { h, card, btn, toast, confirmBox } from "./ui.js";
@@ -27,7 +27,7 @@ export function baseline(B) {
     const lim = num(r.limonite_wmt), sap = num(r.saprolite_wmt), mar = num(r.transition_wmt) + num(r.lowgrade_wmt), ore = num(r.ore_wmt) || lim + sap + mar;
     x.ore += ore; x.lim += lim; x.sap += sap; x.mar += mar; x.un += Math.max(0, ore - lim - sap - mar); x.waste += num(r.waste_wmt) + num(r.topsoil_wmt); }
   let shipT = 0, shipN = 0;
-  for (const n of DB.live("nomination")) { if (n.state !== "completed" || !(+n.bl_qty_wmt > 0)) continue; const p = String(n.sailed_at || n.completed_at || "").slice(0, 7); if (!p.startsWith(B + "-")) continue; M[p].ship += +n.bl_qty_wmt; M[p].shipN++; shipT += +n.bl_qty_wmt; shipN++; }
+  for (const a of shipAlloc()) { const x = M[a.p]; if (!x) continue; x.ship += a.wmt; shipT += a.wmt; if (a.last) { x.shipN++; shipN++; } }
   for (const r of DB.live("fuel_txn")) { const x = M[String(r.txn_date).slice(0, 7)]; if (!x || r.txn_type !== "Issuance") continue; if (r.craft_id) x.marine += num(r.liters); else x.mine += num(r.liters); }
   for (const r of DB.live("safety_monthly")) { const x = M[String(r.period || "").slice(0, 7)]; if (x) x.mh += num(r.manhours); }
   const L = Object.values(M), op = L.filter((m) => m.ore + m.waste > 0), s = (f, A = L) => A.reduce((a, m) => a + f(m), 0);
@@ -107,7 +107,7 @@ function opsTab(root, PY, redraw) {
     const g = 1 + num(gOre.value) / 100, gw = 1 + num(gW.value) / 100; let tOre = 0;
     for (const r of G) { const m = b.M[`${PY - 1}${r.p.slice(4)}`], split = m.lim + m.mar + m.sap;   // ore entered without a split follows the month's split, else saprolite
       const f = (x) => Math.round((split ? x + m.un * (x / split) : 0) * g); r.lim = f(m.lim); r.mar = f(m.mar); r.sap = split ? f(m.sap) : Math.round(m.un * g); r.waste = Math.round(m.waste * gw); r.op = m.ore + m.waste > 0; tOre += r.lim + r.mar + r.sap; }
-    const shipT = b.T.ship * g; for (const r of G) { const o = r.lim + r.mar + r.sap; r.ship = tOre ? Math.round((shipT * o) / tOre) : 0; r.shipN = isFinite(b.avgShip) && b.avgShip > 0 ? Math.round(r.ship / b.avgShip) : 0; }
+    for (const r of G) { r.ship = Math.round((b.M[`${PY - 1}${r.p.slice(4)}`]?.ship || 0) * g); r.shipN = isFinite(b.avgShip) && b.avgShip > 0 ? Math.round(r.ship / b.avgShip) : 0; }
     dirty = true; draw(); toast("Pre-filled from the baseline. Review, then Save Plan.");
   };
   const save = async () => {
@@ -115,7 +115,7 @@ function opsTab(root, PY, redraw) {
     try { const n = await saveTargets(list); await setParam(PY, "ore_change_pct", gOre.value || 0); await setParam(PY, "waste_change_pct", gW.value || 0); dirty = false; toast(n ? `Plan saved (${n} target(s) changed)` : "No changes to save"); redraw(); } catch (e) { toast(e.message, true); }
   };
   root.append(card(`${PY} Operations Plan`,
-    h("p", { class: "muted small" }, `Monthly targets in WMT, set by Mine Planning and Engineering. They become the plan lines and "% of plan" on the Executive Dashboard. Shipments spread in proportion to planned ore until you edit them.`),
+    h("p", { class: "muted small" }, `Monthly targets in WMT, set by Mine Planning and Engineering. They become the plan lines and "% of plan" on the Executive Dashboard. Shipments pre-fill from the months the baseline shipments were loaded.`),
     ro() ? h("span", { class: "chip" }, "View Only") : h("div", { class: "bar" }, h("label", { class: "row" }, "Ore change % ", gOre), h("label", { class: "row" }, "Waste change % ", gW), btn(`Pre-fill from ${PY - 1} Baseline`, prefill), btn("Save Plan", save, "primary")), body));
   draw();
 }
