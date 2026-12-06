@@ -49,7 +49,7 @@ export const SCHEMA = {
     "l": "Main ore class",
     "opts": [
      "limonite",
-     "transition",
+     "marginal",
      "saprolite",
      "lowgrade",
      "mixed"
@@ -257,7 +257,7 @@ export const SCHEMA = {
     "l": "Ore class",
     "opts": [
      "limonite",
-     "transition",
+     "marginal",
      "saprolite",
      "lowgrade",
      "mixed"
@@ -675,7 +675,7 @@ export const SCHEMA = {
    {
     "n": "transition_wmt",
     "t": "num",
-    "l": "Transition (WMT)",
+    "l": "Marginal (WMT)",
     "min": 0
    },
    {
@@ -1372,6 +1372,22 @@ export const SCHEMA = {
     "n": "bl_qty_wmt",
     "t": "num",
     "l": "Bl qty wmt"
+   },
+   {
+    "n": "ore_class_id",
+    "t": "ref",
+    "ref": "ore_classification",
+    "l": "Ore class shipped"
+   },
+   {
+    "n": "ni_pct",
+    "t": "num",
+    "l": "Final Ni %"
+   },
+   {
+    "n": "fe_pct",
+    "t": "num",
+    "l": "Final Fe %"
    },
    {
     "n": "cp_load_rate_wmt_day",
@@ -3724,28 +3740,28 @@ export const SCHEMA = {
   "order": null
  },
  "plan_target": {
-  "title": "Plan target",
+  "title": "Plan Targets",
   "fields": [
    {
     "n": "kpi",
-    "t": "text",
-    "l": "Kpi",
-    "req": true
+    "t": "sel",
+    "l": "KPI",
+    "req": true,
+    "opts": [
+     "Ore mined (WMT)",
+     "Waste (WMT)",
+     "Ore shipped (WMT)"
+    ]
    },
    {
     "n": "period",
     "t": "text",
-    "l": "Period"
+    "l": "Month (YYYY-MM)"
    },
    {
     "n": "target",
     "t": "num",
     "l": "Target"
-   },
-   {
-    "n": "actual_manual",
-    "t": "num",
-    "l": "Actual manual"
    },
    {
     "n": "remarks",
@@ -3756,10 +3772,10 @@ export const SCHEMA = {
   "label": "kpi",
   "uniq": [],
   "cols": [
-   "kpi",
    "period",
+   "kpi",
    "target",
-   "actual_manual"
+   "remarks"
   ],
   "group": "ENV and MPE",
   "where": null,
@@ -4184,7 +4200,7 @@ export const SCHEMA = {
   "order": null
  },
  "ore_classification": {
-  "title": "Material classification",
+  "title": "Material Classification",
   "fields": [
    {
     "n": "class_name",
@@ -4199,7 +4215,7 @@ export const SCHEMA = {
     "req": true,
     "opts": [
      "limonite",
-     "transition",
+     "marginal",
      "saprolite",
      "waste"
     ]
@@ -4293,7 +4309,7 @@ export const SCHEMA = {
    "ribbon_3",
    "active"
   ],
-  "group": "MPD",
+  "group": "GEO",
   "where": null,
   "order": null
  },
@@ -5768,6 +5784,153 @@ export const SCHEMA = {
    "flag"
   ],
   "group": "SCM",
+  "where": null,
+  "order": null
+ },
+ "ore_stock_open": {
+  "title": "Opening Ore Stock",
+  "fields": [
+   {
+    "n": "year",
+    "t": "int",
+    "l": "Year",
+    "req": true
+   },
+   {
+    "n": "class_id",
+    "t": "ref",
+    "l": "Ore class",
+    "ref": "ore_classification",
+    "req": true
+   },
+   {
+    "n": "stock_pile_id",
+    "t": "ref",
+    "l": "Stockpile",
+    "ref": "stock_pile"
+   },
+   {
+    "n": "wmt",
+    "t": "num",
+    "l": "Stock (WMT)",
+    "req": true,
+    "min": 0
+   },
+   {
+    "n": "ni_pct",
+    "t": "num",
+    "l": "Ni %",
+    "min": 0
+   },
+   {
+    "n": "fe_pct",
+    "t": "num",
+    "l": "Fe %",
+    "min": 0
+   },
+   {
+    "n": "as_of",
+    "t": "date",
+    "l": "As of"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "year",
+  "uniq": [],
+  "cols": [
+   "year",
+   "class_id",
+   "stock_pile_id",
+   "wmt",
+   "ni_pct",
+   "fe_pct",
+   "as_of"
+  ],
+  "group": "GEO",
+  "where": null,
+  "order": null
+ },
+ "safety_monthly": {
+  "title": "Safety Monthly Report",
+  "fields": [
+   {
+    "n": "period",
+    "t": "text",
+    "l": "Month (YYYY-MM)",
+    "req": true
+   },
+   {
+    "n": "manhours",
+    "t": "num",
+    "l": "Man-hours",
+    "req": true,
+    "min": 0
+   },
+   {
+    "n": "lti",
+    "t": "int",
+    "l": "Lost time injury",
+    "min": 0
+   },
+   {
+    "n": "mtc",
+    "t": "int",
+    "l": "Medical treatment",
+    "min": 0
+   },
+   {
+    "n": "fac",
+    "t": "int",
+    "l": "First aid",
+    "min": 0
+   },
+   {
+    "n": "near_miss",
+    "t": "int",
+    "l": "Near miss",
+    "min": 0
+   },
+   {
+    "n": "property_damage",
+    "t": "int",
+    "l": "Property damage",
+    "min": 0
+   },
+   {
+    "n": "last_lti_date",
+    "t": "date",
+    "l": "Date of last LTI"
+   },
+   {
+    "n": "prepared_by",
+    "t": "text",
+    "l": "Prepared by"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "period",
+  "uniq": [
+   "period"
+  ],
+  "cols": [
+   "period",
+   "manhours",
+   "lti",
+   "mtc",
+   "fac",
+   "near_miss",
+   "property_damage",
+   "last_lti_date"
+  ],
+  "group": "SHD",
   "where": null,
   "order": null
  },

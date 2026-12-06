@@ -22,7 +22,7 @@ const r2 = (x) => Math.round(x * 100) / 100;
 /* ---------- output ---------- */
 let pdfLib;
 const loadScript = (src) => new Promise((res, rej) => { const s = h("script", { src }); s.onload = res; s.onerror = () => rej(new Error("Could not load " + src)); document.head.append(s); });
-const jspdf = () => (pdfLib ||= (async () => { if (!window.jspdf) await loadScript("lib/jspdf.umd.min.js"); if (!window.jspdf?.jsPDF?.API?.autoTable) await loadScript("lib/jspdf.plugin.autotable.min.js"); return window.jspdf.jsPDF; })());
+export const jspdf = () => (pdfLib ||= (async () => { if (!window.jspdf) await loadScript("lib/jspdf.umd.min.js"); if (!window.jspdf?.jsPDF?.API?.autoTable) await loadScript("lib/jspdf.plugin.autotable.min.js"); return window.jspdf.jsPDF; })());
 const fileName = (title, from, to) => `${title.replace(/[^A-Za-z0-9]+/g, "_")}_${from}${to && to !== from ? "_to_" + to : ""}`;
 const cellText = (c, v) => (v === null || v === undefined || v === "" ? "" : c.num ? (typeof v === "number" ? v.toLocaleString("en-US", { minimumFractionDigits: c.dp ?? 0, maximumFractionDigits: c.dp ?? 0 }) : String(v)) : String(v));
 const periodText = (from, to) => (from === to ? fmtD(from) : `${fmtD(from)} to ${fmtD(to)}`);

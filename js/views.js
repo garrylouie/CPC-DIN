@@ -17,7 +17,8 @@ import { n2 } from "./util.js";
 import { ongoing, completed } from "./laytime.js";
 import { craftsView } from "./crafts.js";
 import { usersPage } from "./users.js";
-import { executive, productionDash } from "./dash.js";
+import { productionDash } from "./dash.js";
+import { executive } from "./exec.js";
 import { reportsPage } from "./reports.js";
 import { productionCharts, monthly, kpiCards, bars, panelT, seg, C, yearNow, onYear, monthLabel } from "./prodcharts.js";
 import { fifo } from "./fuel.js";
@@ -127,10 +128,12 @@ function deptPage(root, key, title, mods, note) {
 export const equipment = (root) => equipmentPage(root);
 export const supply = (root) => supplyPage(root);
 export function manpower(root) {
-  const mods = [["shift", "Daily shift scheme"], ["reports", "Reports"]], tabs = h("div", { class: "tabs" }), body = h("div", {});
+  const mods = [["shift", "Daily shift scheme"], ["safety", "Safety report"], ["reports", "Reports"]], tabs = h("div", { class: "tabs" }), body = h("div", {});
   const draw = () => { const m = mods.some((x) => x[0] === pref("mp_mod2", "shift")) ? pref("mp_mod2", "shift") : "shift", pane = h("div", {});
     tabs.replaceChildren(...mods.map(([k, l]) => h("button", { class: k === m ? "on" : "", onclick: () => { setPref("mp_mod2", k); draw(); } }, l))); body.replaceChildren(pane);
-    if (m === "reports") reportsPage(pane, "manpower"); else pane.append(card(SC("shift_day").title, listView("shift_day", { next: true })), h("p", { class: "muted small" }, "Attendance and rosters will be added here.")); };
+    if (m === "reports") reportsPage(pane, "manpower");
+    else if (m === "safety") pane.append(card(SC("safety_monthly").title, h("p", { class: "muted small" }, "One row per month, entered by the Safety department. LTIFR = LTI × 1,000,000 ÷ man-hours. Feeds the Executive Dashboard."), listView("safety_monthly", { next: true })));
+    else pane.append(card(SC("shift_day").title, listView("shift_day", { next: true })), h("p", { class: "muted small" }, "Attendance and rosters will be added here.")); };
   root.append(tabs, body); draw();
 }
 export function master(root) {
