@@ -72,7 +72,7 @@ export function production(root) {
   root.append(tabs, body); draw();
 }
 function monthlyProduction(root) {
-  root.append(card("Monthly production", h("p", { class: "muted" }, "One row per month and operator (CPC, MMO), with mining area or tenement when known; leave both blank for a site total. Limonite and saprolite add up from the pit routes, and ore total from the classes, unless you type them."),
+  root.append(card("Monthly production", h("p", { class: "muted" }, "One row per month and operator (CPC, MMO), with mining area or tenement when known; leave both blank for a site total. Limonite and saprolite add up from the pit routes, and ore total from the classes, unless you type them. Figures here are as recorded; dashboards and reports apply the truck factor correction set in Planning → Baseline."),
     listView("mpd_production", { sort: (a, b) => b.period.localeCompare(a.period), canDelete: true,
       imp: { rows: Array.from({ length: 12 }, (_, i) => ({ period: `2026-${String(i + 1).padStart(2, "0")}` })), note: "Month must be YYYY-MM. Give a mining area or a tenement, or leave both blank for a site total." } })));
 }

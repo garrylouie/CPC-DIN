@@ -1,6 +1,7 @@
 // Executive Dashboard (v0.2.62): Production, Ore Inventory and Shipments, Fuel, Safety, with ranked insights.
 // Filters: Year (the top-bar year), Period (Month / Quarter / Year to Date / Full Year), Compare With (Plan / Previous Period / Same Period Last Year).
 // Every card shows the period value and the year to date; every chart shows Jan–Dec of the year with the period's months highlighted.
+import { prodRows } from "./tf.js";
 import * as DB from "./db.js";
 import { h, card, toast } from "./ui.js";
 import { bars, lines, panelT, legend, C, yearNow, onYear } from "./prodcharts.js";
@@ -42,7 +43,7 @@ export function filters() {
 function model(Y) {
   const ys = [String(+Y - 1), String(Y)], M = {};
   const mo = (p) => (M[p] ||= { ore: 0, waste: 0, lim: 0, mar: 0, sap: 0, un: 0, prodRows: 0, ship: 0, shipN: 0, shipG: {}, dl: 0, mine: 0, marine: 0, bal: null, mh: 0, lti: 0, mtc: 0, fac: 0, nm: 0, pd: 0, safety: false, plan: {} });
-  for (const r of DB.live("mpd_production")) { const p = String(r.period || "").slice(0, 7); if (!ys.includes(p.slice(0, 4))) continue;
+  for (const r of prodRows()) { const p = String(r.period || "").slice(0, 7); if (!ys.includes(p.slice(0, 4))) continue;
     const x = mo(p), lim = num(r.limonite_wmt), sap = num(r.saprolite_wmt), mar = num(r.transition_wmt) + num(r.lowgrade_wmt), split = lim + sap + mar, ore = num(r.ore_wmt) || split;
     x.ore += ore; x.lim += lim; x.sap += sap; x.mar += mar; x.un += Math.max(0, ore - split); x.waste += num(r.waste_wmt) + num(r.topsoil_wmt); x.prodRows++; }
   const cls = new Map(DB.live("ore_classification").map((c) => [c.id, c]));
@@ -221,7 +222,7 @@ export function executive(root, go) {
     const insP = h("div", { class: "cpanel" }, h("div", { class: "ctitle" }, "Insights"), h("div", { class: "csub" }, "Ranked by importance · generated from the figures below"),
       insights.length ? h("ul", { class: "xins" }, insights.slice(0, 5).map(([t, ti, b]) => h("li", {}, chip({ red: "Action", amber: "Check", gray: "Note" }[t], t), h("div", {}, h("b", {}, ti), h("div", { class: "muted small" }, b))))) : h("p", { class: "muted small" }, "Nothing needs attention for this period."));
     body.replaceChildren(head, gaps.length ? h("div", { class: "xgaps", role: "status" }, h("b", {}, "Data gaps "), gaps.join(" · ") + ".") : "", fbar, insP, s1 || "", s2 || "", s3 || "", s4,
-      h("p", { class: "muted small xfoot" }, "WMT only. Ore = limonite + marginal + saprolite; waste includes topsoil. Stripping ratio = waste ÷ ore. Days of cover = balance ÷ average daily issue of the last 30 days. Mine fuel rate excludes sea crafts. LTIFR = LTI × 1,000,000 ÷ man-hours. Status: green ≥ 95% of plan, amber 85–95%, red below 85%."));
+      h("p", { class: "muted small xfoot" }, "WMT only. Ore = limonite + marginal + saprolite, corrected to the draft-survey truck factor where set (Planning → Baseline); waste includes topsoil. Stripping ratio = waste ÷ ore. Days of cover = balance ÷ average daily issue of the last 30 days. Mine fuel rate excludes sea crafts. LTIFR = LTI × 1,000,000 ÷ man-hours. Status: green ≥ 95% of plan, amber 85–95%, red below 85%."));
 
     /* one-page PDF */
     async function pdf(b) {

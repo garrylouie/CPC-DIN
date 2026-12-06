@@ -2,6 +2,7 @@
 // and the three annual programs: ASDMP (social development), AEPEP (environment) and ASHP (safety and health).
 // Monthly targets live in plan_target (the Executive Dashboard reads them). Peso budgets live in plan_budget / plan_cost, which the server shows only to
 // Admin, OM, RMM and the superintendent of the program's department.
+import { prodRows, tfOf, dsrTf } from "./tf.js";
 import * as DB from "./db.js";
 import * as Auth from "./auth.js";
 import { h, card, btn, toast, confirmBox } from "./ui.js";
@@ -22,7 +23,7 @@ const months = (y) => MON.map((l, i) => ({ p: `${y}-${pad(i + 1)}`, label: l, da
 /* ---------- baseline: the actuals of a year ---------- */
 export function baseline(B) {
   const M = Object.fromEntries(months(B).map((m) => [m.p, { ...m, ore: 0, lim: 0, mar: 0, sap: 0, un: 0, waste: 0, ship: 0, shipN: 0, mine: 0, marine: 0, mh: 0 }]));
-  for (const r of DB.live("mpd_production")) { const x = M[String(r.period || "").slice(0, 7)]; if (!x) continue;
+  for (const r of prodRows()) { const x = M[String(r.period || "").slice(0, 7)]; if (!x) continue;
     const lim = num(r.limonite_wmt), sap = num(r.saprolite_wmt), mar = num(r.transition_wmt) + num(r.lowgrade_wmt), ore = num(r.ore_wmt) || lim + sap + mar;
     x.ore += ore; x.lim += lim; x.sap += sap; x.mar += mar; x.un += Math.max(0, ore - lim - sap - mar); x.waste += num(r.waste_wmt) + num(r.topsoil_wmt); }
   let shipT = 0, shipN = 0;
@@ -49,7 +50,18 @@ const ro = () => !canEdit("planning");
 const numIn = (v, on, w = 96) => { const e = h("input", { type: "number", min: 0, step: "any", value: v || "", style: `width:${w}px;text-align:right`, disabled: ro() }); e.oninput = () => on(num(e.value)); return e; };
 
 /* ---------- 1. Baseline ---------- */
-function baselineTab(root, PY) {
+function tfCard(B, redraw) {
+  const cur = tfOf(B), d = dsrTf(B), nom = numIn(isFinite(cur.nominal) ? cur.nominal : 18, () => {}, 80), eff = numIn(isFinite(cur.effective) ? cur.effective : isFinite(d.tf) ? +d.tf.toFixed(2) : "", () => {}, 80);
+  const save = async () => { try { await setParam(B, "ore_tf_nominal", nom.value || 0); await setParam(B, "ore_tf_effective", eff.value || 0); toast("Truck factor correction saved"); redraw(); } catch (e) { toast(e.message, true); } };
+  return card(`${B} Truck Factor Correction`,
+    h("p", { class: "muted small" }, `${B} production was recorded at a nominal truck factor. Ore tonnage on the dashboards, planning and reports is scaled by effective ÷ nominal; Monthly Production entries stay as recorded; waste is not scaled. ${cur.factor !== 1 ? `Now applied: ×${cur.factor.toFixed(4)}.` : "No correction applied."}`),
+    h("div", { class: "bar" }, h("label", { class: "row" }, "Nominal WMT/truck ", nom), h("label", { class: "row" }, "Effective WMT/truck ", eff), ro() ? "" : btn("Save Correction", save, "primary"),
+      isFinite(d.tf) ? h("span", { class: "muted small" }, `Draft surveys: ${d.tf.toFixed(2)} WMT/truck over ${d.n} complete shipment(s)`) : ""),
+    d.list.length ? h("div", { class: "tbl" }, h("table", { class: "rep-t small" }, h("thead", {}, h("tr", {}, ["Shipment", "B/L WMT", "Surveyed WMT", "Truckloads", "WMT / truck", "Used"].map((x, i) => h("th", { class: i ? "r" : "" }, x)))),
+      h("tbody", {}, d.list.map((o) => h("tr", {}, [o.no, n0(o.bl), n0(o.w), n0(o.t), n2(o.tf), o.full ? "Yes" : "No: reports cover " + (o.bl ? Math.round((o.w / o.bl) * 100) + "%" : "–") + " of B/L"].map((x, i) => h("td", { class: i ? "r" : "" }, x))))))) : "");
+}
+function baselineTab(root, PY, redraw) {
+  root.append(tfCard(PY - 1, redraw));
   const b = baseline(PY - 1);
   if (!b.has) return root.append(card(`${PY - 1} Baseline`, h("p", { class: "muted" }, `No ${PY - 1} production in the app yet. The baseline is built from Monthly Production, shipments, fuel and EUR of ${PY - 1}.`)));
   const pct = (a) => (b.T.ore ? Math.round((a / b.T.ore) * 100) + "%" : "–"), X = b.L;
@@ -209,7 +221,7 @@ export function planning(root) {
     const ys = h("select", { title: "Plan year", onchange: (e) => { setPref("plan_year", e.target.value); draw(); } }, [...new Set([cy, cy + 1, cy + 2, PY])].sort().map((y) => h("option", { value: y, selected: y === PY }, `Plan year ${y}`)));
     tabs.replaceChildren(...MODS.map(([k, l]) => h("button", { class: k === m ? "on" : "", onclick: () => { setPref("plan_mod", k); draw(); } }, k === "base" ? `${PY - 1} Baseline` : l)), h("span", { style: "margin-left:auto" }, ys));
     body.replaceChildren(pane);
-    if (m === "base") baselineTab(pane, PY); else if (m === "ops") opsTab(pane, PY, draw); else if (m === "res") resourceTab(pane, PY, draw); else programTab(pane, PY, m, draw);
+    if (m === "base") baselineTab(pane, PY, draw); else if (m === "ops") opsTab(pane, PY, draw); else if (m === "res") resourceTab(pane, PY, draw); else programTab(pane, PY, m, draw);
   };
   root.append(tabs, body); draw();
 }

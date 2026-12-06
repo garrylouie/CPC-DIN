@@ -1,5 +1,6 @@
 // Reports sub-module: each module lists its reports. Every report downloads as a PDF (jsPDF, bundled, works offline) or an Excel file (ExcelJS).
 // "Data export" gives the raw entry tables of the module as Excel (or PDF) for any date range.
+import { prodRows } from "./tf.js";
 import * as DB from "./db.js";
 import * as Auth from "./auth.js";
 import { h, card, btn, toast } from "./ui.js";
@@ -86,7 +87,7 @@ const REPORTS = {
           rows, foot: ["Total", T.days, T.lim, T.sap, T.ore, T.waste, T.ore + T.waste, T.ore ? r2(T.waste / T.ore) : "", T.days ? r2(T.ore / T.days) : "", T.trips], note: "Waste includes topsoil. Days are calendar days (to today for the current month)." }; } },
     { title: "Production by Contractor", desc: "Totals per contractor for the period.",
       run: (from, to) => { const by = {}, O = ops();
-        for (const r of DB.live("mpd_production")) { const p = String(r.period || "").slice(0, 7); if (!inMonths(p, from, to)) continue; const k = O.get(r.operator_id) || "Not set", x = (by[k] ||= { lim: 0, sap: 0, ore: 0, waste: 0, trips: 0 });
+        for (const r of prodRows()) { const p = String(r.period || "").slice(0, 7); if (!inMonths(p, from, to)) continue; const k = O.get(r.operator_id) || "Not set", x = (by[k] ||= { lim: 0, sap: 0, ore: 0, waste: 0, trips: 0 });
           const ore = num(r.ore_wmt) || num(r.limonite_wmt) + num(r.saprolite_wmt) + num(r.transition_wmt) + num(r.lowgrade_wmt); x.ore += ore; x.lim += num(r.limonite_wmt); x.sap += num(r.saprolite_wmt); x.waste += num(r.waste_wmt) + num(r.topsoil_wmt); x.trips += num(r.ore_trips) + num(r.waste_trips); }
         const L = Object.entries(by).sort(), T = L.reduce((a, [, x]) => ({ lim: a.lim + x.lim, sap: a.sap + x.sap, ore: a.ore + x.ore, waste: a.waste + x.waste, trips: a.trips + x.trips }), { lim: 0, sap: 0, ore: 0, waste: 0, trips: 0 });
         return { cols: [{ l: "Contractor" }, { l: "Limonite (WMT)", num: 1 }, { l: "Saprolite (WMT)", num: 1 }, { l: "Total Ore (WMT)", num: 1 }, { l: "Waste (WMT)", num: 1 }, { l: "Material Moved (WMT)", num: 1 }, { l: "Stripping Ratio", num: 1, dp: 2 }, { l: "Share of Ore", num: 1 }, { l: "Trips", num: 1 }],

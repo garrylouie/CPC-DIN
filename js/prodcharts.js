@@ -1,5 +1,6 @@
 // Material Movement → Monthly production: charts and a monthly KPI table built from the Monthly production rows.
 // Plain SVG, no library. Colours: fixed categorical order (blue, orange, aqua) from the validated reference palette.
+import { prodRows } from "./tf.js";
 import * as DB from "./db.js";
 import { h, card } from "./ui.js";
 
@@ -18,7 +19,7 @@ const short = (v) => (v >= 1e6 ? (v / 1e6).toFixed(1).replace(/\.0$/, "") + "M" 
 /** month rows for a year: per operator and combined */
 export function monthly(year) {
   const ops = new Map(); for (const c of DB.live("contractor")) ops.set(c.id, c.name);
-  const rows = DB.live("mpd_production").filter((r) => String(r.period || "").startsWith(year + "-"));
+  const rows = prodRows().filter((r) => String(r.period || "").startsWith(year + "-"));
   const names = [...new Set(rows.map((r) => ops.get(r.operator_id) || "Not set"))].sort();
   const months = [...new Set(rows.map((r) => String(r.period).slice(0, 7)))].sort();
   const now = new Date(), cur = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
