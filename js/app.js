@@ -6,18 +6,19 @@ import * as V from "./views.js";
 import { h, card, btn, toast, confirmBox } from "./ui.js";
 import { VERSION } from "./config.js";
 import { ROUTE_MODULE, canView } from "./access.js";
+import { planning } from "./planning.js";
 
-const ROUTES = { home: ["Executive Dashboard", V.home], production: ["Material Movement", V.production], smd: ["Shipping", V.smd], equipment: ["Equipment", V.equipment], scm: ["Supply Chain", V.supply],
+const ROUTES = { home: ["Executive Dashboard", V.home], plan: ["Planning", planning], production: ["Material Movement", V.production], smd: ["Shipping", V.smd], equipment: ["Equipment", V.equipment], scm: ["Supply Chain", V.supply],
   manpower: ["Manpower", V.manpower], more: ["System Administration", V.more], master: ["Master Data", V.master] };
 /** left sidebar: [group, [[label, route, [pref key, value] | null, icon]]]. Items that share a route open a different tab of that page. */
 const SIDE = [
-  ["Overview", [["Executive dashboard", "home", null, "grid"]]],
+  ["Overview", [["Executive dashboard", "home", null, "grid"], ["Planning", "plan", null, "target"]]],
   ["Operations", [["Material movement", "production", null, "truck"], ["Equipment", "equipment", null, "gear"]]],
   ["Shipping", [["Shipments", "smd", ["smd_mod", "entry"], "ship"], ["Daily laytime", "smd", ["smd_mod", "laytime"], "clock"], ["Completed shipments", "smd", ["smd_mod", "done"], "check"], ["Sea crafts", "smd", ["smd_mod", "crafts"], "anchor"], ["Shipping reports", "smd", ["smd_mod", "reports"], "doc"]]],
   ["Supply chain", [["Fuel", "scm", ["scm_mod", "fuel"], "fuel"], ["Warehouse", "scm", ["scm_mod", "wh"], "box"]]],
   ["People", [["Manpower", "manpower", null, "people"]]],
   ["Administration", [["Master data", "master", ["mgroup", "!Users"], "db"], ["User enrollment", "master", ["mgroup", "Users"], "user"], ["System Administration", "more", null, "cog"]]]];
-const ICON = { grid: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z", truck: "M1 4h14v11H1zM15 8h4l3 3v4h-7zM5.5 18.5a2 2 0 1 0 0 .1M18.5 18.5a2 2 0 1 0 0 .1", gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
+const ICON = { target: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z", grid: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z", truck: "M1 4h14v11H1zM15 8h4l3 3v4h-7zM5.5 18.5a2 2 0 1 0 0 .1M18.5 18.5a2 2 0 1 0 0 .1", gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
   ship: "M2 20c2 1 4 1 6 0s4-1 6 0 4 1 6 0M4 17l-1-5h18l-2 5M12 3v9M8 7h8", clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2", check: "M22 11.1V12a10 10 0 1 1-5.9-9.1M22 4 12 14l-3-3", anchor: "M12 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 22V8M5 12H2a10 10 0 0 0 20 0h-3",
   fuel: "M3 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18M3 22h12M15 8h2a2 2 0 0 1 2 2v7a2 2 0 0 0 4 0V9l-3-3M6 7h6", box: "M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8", people: "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8",
   db: "M12 8c5 0 9-1.3 9-3s-4-3-9-3-9 1.3-9 3 4 3 9 3zM3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5M3 12c0 1.7 4 3 9 3s9-1.3 9-3", user: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M22 11h-6", cog: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",

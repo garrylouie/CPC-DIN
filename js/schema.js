@@ -3749,8 +3749,16 @@ export const SCHEMA = {
     "req": true,
     "opts": [
      "Ore mined (WMT)",
+     "Limonite (WMT)",
+     "Marginal (WMT)",
+     "Saprolite (WMT)",
      "Waste (WMT)",
-     "Ore shipped (WMT)"
+     "Ore shipped (WMT)",
+     "Shipments (no.)",
+     "Operating month",
+     "Fuel: mine (L)",
+     "Fuel: marine (L)",
+     "Man-hours"
     ]
    },
    {
@@ -5931,6 +5939,262 @@ export const SCHEMA = {
    "last_lti_date"
   ],
   "group": "SHD",
+  "where": null,
+  "order": null
+ },
+ "plan_activity": {
+  "title": "Program Activities",
+  "fields": [
+   {
+    "n": "year",
+    "t": "int",
+    "l": "Year",
+    "req": true
+   },
+   {
+    "n": "program",
+    "t": "sel",
+    "l": "Program",
+    "req": true,
+    "opts": [
+     "ASDMP",
+     "AEPEP",
+     "ASHP"
+    ]
+   },
+   {
+    "n": "component",
+    "t": "text",
+    "l": "Component",
+    "req": true
+   },
+   {
+    "n": "activity",
+    "t": "text",
+    "l": "Activity / project",
+    "req": true
+   },
+   {
+    "n": "location",
+    "t": "text",
+    "l": "Location / beneficiary"
+   },
+   {
+    "n": "unit",
+    "t": "text",
+    "l": "Unit of measure"
+   },
+   {
+    "n": "target_qty",
+    "t": "num",
+    "l": "Target",
+    "min": 0
+   },
+   {
+    "n": "q1",
+    "t": "bool",
+    "l": "Q1"
+   },
+   {
+    "n": "q2",
+    "t": "bool",
+    "l": "Q2"
+   },
+   {
+    "n": "q3",
+    "t": "bool",
+    "l": "Q3"
+   },
+   {
+    "n": "q4",
+    "t": "bool",
+    "l": "Q4"
+   },
+   {
+    "n": "done_qty",
+    "t": "num",
+    "l": "Accomplished",
+    "min": 0
+   },
+   {
+    "n": "status",
+    "t": "sel",
+    "l": "Status",
+    "opts": [
+     "Not started",
+     "Ongoing",
+     "Done",
+     "Deferred"
+    ],
+    "d": "Not started"
+   },
+   {
+    "n": "responsible",
+    "t": "text",
+    "l": "Responsible"
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "activity",
+  "uniq": [],
+  "cols": [
+   "component",
+   "activity",
+   "location",
+   "unit",
+   "target_qty",
+   "q1",
+   "q2",
+   "q3",
+   "q4",
+   "done_qty",
+   "status",
+   "responsible"
+  ],
+  "group": "Planning",
+  "where": null,
+  "order": null
+ },
+ "plan_budget": {
+  "title": "Program Budgets",
+  "fields": [
+   {
+    "n": "activity_id",
+    "t": "ref",
+    "l": "Activity",
+    "ref": "plan_activity",
+    "req": true
+   },
+   {
+    "n": "year",
+    "t": "int",
+    "l": "Year",
+    "req": true
+   },
+   {
+    "n": "program",
+    "t": "sel",
+    "l": "Program",
+    "req": true,
+    "opts": [
+     "ASDMP",
+     "AEPEP",
+     "ASHP"
+    ]
+   },
+   {
+    "n": "budget_php",
+    "t": "num",
+    "l": "Budget (PHP)",
+    "min": 0
+   },
+   {
+    "n": "spent_php",
+    "t": "num",
+    "l": "Spent (PHP)",
+    "min": 0
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "activity_id",
+  "uniq": [
+   "activity_id"
+  ],
+  "cols": [
+   "activity_id",
+   "budget_php",
+   "spent_php"
+  ],
+  "group": "Planning",
+  "where": null,
+  "order": null
+ },
+ "plan_cost": {
+  "title": "Plan Cost Basis",
+  "fields": [
+   {
+    "n": "year",
+    "t": "int",
+    "l": "Year",
+    "req": true
+   },
+   {
+    "n": "basis",
+    "t": "sel",
+    "l": "Basis",
+    "req": true,
+    "opts": [
+     "Operating cost",
+     "Direct mining and milling cost"
+    ]
+   },
+   {
+    "n": "amount_php",
+    "t": "num",
+    "l": "Amount (PHP)",
+    "req": true,
+    "min": 0
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "basis",
+  "uniq": [
+   "year",
+   "basis"
+  ],
+  "cols": [
+   "year",
+   "basis",
+   "amount_php"
+  ],
+  "group": "Planning",
+  "where": null,
+  "order": null
+ },
+ "plan_param": {
+  "title": "Plan Settings",
+  "fields": [
+   {
+    "n": "year",
+    "t": "int",
+    "l": "Year",
+    "req": true
+   },
+   {
+    "n": "key",
+    "t": "text",
+    "l": "Setting",
+    "req": true
+   },
+   {
+    "n": "value",
+    "t": "text",
+    "l": "Value"
+   }
+  ],
+  "label": "key",
+  "uniq": [
+   "year",
+   "key"
+  ],
+  "cols": [
+   "year",
+   "key",
+   "value"
+  ],
+  "group": "Planning",
   "where": null,
   "order": null
  },

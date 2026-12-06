@@ -15,7 +15,7 @@ export const ROLES = [
   ["encoder", "Encoder", "All modules: data entry"],
   ["viewer", "Viewer", "All modules: data entry and reports (read-only screens come with role permissions)"]];
 export const roleLabel = (k) => ROLES.find((r) => r[0] === k)?.[1] || k || "–";
-const DEPTS = ["Operations", "MPD", "SMD", "EMD", "SCM", "HRA", "ENV / MPE", "Admin", "Assay", "Exploration", "Finance", "Security", "Safety"];
+const DEPTS = ["Operations", "MPD", "SMD", "EMD", "SCM", "HRA", "ENV / MPE", "Admin", "Assay", "Exploration", "Finance", "Security", "Safety", "CRD (Community Relations)", "GEO"];
 const fmt = (t) => (t ? new Date(t).toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "–");
 
 /** enroll or edit form. u = existing row (from admin_users) or null for a new enrollment */

@@ -75,8 +75,9 @@ const inG = (x, g) => (g === "limonite" ? x.lim : g === "marginal" ? x.mar : g =
 
 /* ---------- small pieces ---------- */
 const chip = (text, tone = "gray") => h("span", { class: "xchip " + tone }, text);
+let BASELINE = false;   // a year with no plan targets at all is a baseline year
 function vsPlan(actual, plan) {
-  if (plan === null || !(plan > 0)) return chip("No plan");
+  if (plan === null || !(plan > 0)) return chip(BASELINE ? "Baseline" : "No plan");
   const r = actual / plan; return chip(`${Math.round(r * 100)}% of plan`, r >= 0.95 ? "green" : r >= 0.85 ? "amber" : "red");
 }
 const vsPrev = (a, b, label) => (b > 0 ? chip(`${a >= b ? "+" : "−"}${Math.abs(Math.round(((a - b) / b) * 100))}% vs ${label}`) : chip(`no ${label} data`));
@@ -94,6 +95,7 @@ export function executive(root, go) {
     const ytdTxt = F.kind === "month" || F.kind === "quarter";
     const cmpOf = (a, b, planK) => (F.cmp === "plan" ? (planK ? vsPlan(a, planOf(D, R, planK)) : "") : vsPrev(a, b, F.cmp === "ly" ? "last year" : "previous"));
     const insights = [], gaps = [];
+    BASELINE = !X.some((m) => Object.keys(D.M(m.p).plan).length);
 
     /* production */
     const pr = { ore: sum(D, R, (x) => x.ore), waste: sum(D, R, (x) => x.waste) }, prY = { ore: sum(D, YTD, (x) => x.ore), waste: sum(D, YTD, (x) => x.waste) }, prP = { ore: sum(D, F.prev, (x) => x.ore), waste: sum(D, F.prev, (x) => x.waste) };
@@ -138,7 +140,7 @@ export function executive(root, go) {
     if (fuelNoProd.length) gaps.push(`no production for ${fuelNoProd.map((p) => MON[+p.slice(5) - 1]).join(", ")}`);
     if (D.noSail) gaps.push(`sail dates missing on ${D.noSail} shipment(s)`);
     if (!D.hasOpen) gaps.push(`no ${F.Y} opening ore stock`);
-    if (!X.some((m) => Object.keys(D.M(m.p).plan).length)) gaps.push("no MPE plan targets");
+    if (BASELINE && +F.Y >= new Date().getFullYear() + (new Date().getMonth() >= 6 ? 1 : 0)) gaps.push(`no ${F.Y} plan yet (Planning → Operations Plan)`);
     if (!hasSafety) gaps.push("no Safety reports");
     const rank = { red: 0, amber: 1, gray: 2 }; insights.sort((a, b) => rank[a[0]] - rank[b[0]]);
 
@@ -155,14 +157,14 @@ export function executive(root, go) {
     const head = h("div", { class: "xbar" }, h("div", { class: "muted small" }, `Century Peak Corporation · Dinagat Operations · ${F.label} · Data as of ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`),
       h("button", { class: "btn", onclick: (e) => pdf(e.currentTarget) }, "Monthly Executive Report (PDF)"));
 
-    const s1 = canView("production") && xsec(1, "Production", `${F.label} · ore and waste moved from the pit, against the MPE plan`, "Material Movement", gp("production", { cpcdin_mm_mod: "dash" }),
+    const s1 = canView("production") && xsec(1, "Production", `${F.label} · ore and waste moved from the pit${BASELINE ? " · baseline year, no plan" : ", against the MPE plan"}`, "Material Movement", gp("production", { cpcdin_mm_mod: "dash" }),
       h("div", { class: "xcards" },
         xcard({ label: "Ore Mined", value: n0(pr.ore), unit: "WMT", sub: ytdTxt ? `YTD ${n0(prY.ore)} WMT` : `Previous ${n0(prP.ore)} WMT`, chip: cmpOf(pr.ore, prP.ore, "Ore mined (WMT)"), go: gp("production", { cpcdin_mm_mod: "dash" }) }),
         xcard({ label: "Waste", value: n0(pr.waste), unit: "WMT", sub: ytdTxt ? `YTD ${n0(prY.waste)} WMT` : `Previous ${n0(prP.waste)} WMT`, chip: cmpOf(pr.waste, prP.waste, "Waste (WMT)") }),
         xcard({ label: "Stripping Ratio", value: n2(sr), unit: ": 1", sub: `YTD ${n2(prY.waste / prY.ore)} : 1`, chip: pr.ore > 0 && (sr < 0.15 || sr > 1.5) ? chip("Check", "amber") : "" }),
         xcard({ label: "Ore per Day", value: n0(pr.ore / days), unit: "WMT", sub: `YTD avg ${n0(prY.ore / daysY)} WMT/day`, chip: F.cmp === "plan" ? "" : vsPrev(pr.ore / days, prP.ore / Math.max(1, F.prev.reduce((a, p) => a + daysIn(p), 0)), F.cmp === "ly" ? "last year" : "previous") })),
       h("div", { class: "cgrid" },
-        panelT(`Ore and Waste by Month, ${F.Y}`, "WMT per month · plan bar shows once MPE enters targets · click a month to select it", "",
+        panelT(`Ore and Waste by Month, ${F.Y}`, BASELINE ? "WMT per month · baseline year · click a month to select it" : "WMT per month against the MPE plan · click a month to select it", "",
           bars(X, [{ name: "Ore", color: C[0], get: (m) => D.M(m.p).ore }, { name: "Waste", color: C[1], get: (m) => D.M(m.p).waste }, { name: "Ore plan", color: "#9AA8B8", get: (m) => D.M(m.p).plan["Ore mined (WMT)"] || 0 }], "WMT", n0, null, opt),
           legend([[C[0], "Ore"], [C[1], "Waste"], ["#9AA8B8", "Ore plan (MPE)"]])),
         panelT(`Stripping Ratio by Month, ${F.Y}`, "Waste ÷ ore · blank where no ore was mined", "", lines(X, [{ name: "Ratio", color: C[2], get: (m) => { const x = D.M(m.p); return x.ore > 0 ? x.waste / x.ore : NaN; } }], "", n2, opt))));
