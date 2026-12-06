@@ -7,7 +7,7 @@ const TM = {
   equipment: ["unit_status", "smr_reading", "work_order", "pm_extension", "bh_shift_log", "eur"],
   shipping: ["nomination", "draft_survey_report", "lct_trip", "lct_trip_load", "nomination_eta", "shift_attendance", "turnover_report", "sof_event", "vessel_position", "craft_deployment", "craft_sof", "craft_rob", "craft_engine_log"],
   supply: ["fuel_move", "fuel_dip", "fuel_txn"],
-  planning: ["plan_activity", "plan_budget", "plan_cost", "plan_param", "plan_target"],
+  planning: ["plan_activity", "plan_budget", "plan_cost", "plan_param", "plan_target", "mine_block"],
   manpower: ["hr_person", "hr_leave_credit", "hr_attendance", "hr_ot", "hr_leave", "hr_cutoff", "hr_headcount", "hr_compliance", "hr_incident", "hr_appraisal", "hr_op_hours", "shift_day", "safety_monthly"] };
 const T2M = {}; for (const [m, ts] of Object.entries(TM)) for (const t of ts) T2M[t] = m;
 /** the module a table belongs to; registers count as Master Data */

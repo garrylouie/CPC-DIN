@@ -11,6 +11,7 @@ import { kpiCards, bars, panelT, legend, C } from "./prodcharts.js";
 import { typeKpis } from "./eur.js";
 import { toPdf, toXlsx } from "./reports.js";
 import { canEdit } from "./access.js";
+import { GEO } from "./geo.js";
 
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const pad = (n) => String(n).padStart(2, "0"), num = (x) => (x === null || x === undefined || x === "" ? 0 : +x || 0);
@@ -79,45 +80,133 @@ function baselineTab(root, PY, redraw) {
 }
 
 /* ---------- 2. Operations Plan ---------- */
+/** shippable ore for a plan year = remaining resource of the active blocks + the year's opening stock (the previous year's ending inventory) */
+export function shippable(PY) {
+  const res = DB.live("mine_block").filter((x) => x.active !== false).reduce((a, x) => a + num(x.resource_wmt), 0), open = DB.live("ore_stock_open").filter((x) => +x.year === +PY).reduce((a, x) => a + num(x.wmt), 0);
+  return { res, open, total: res + open };
+}
+/** Maximum-production plan: mine the whole resource evenly per calendar day from m0 to m1; ship whole vessels of `vessel` WMT from s0 (v0 vessels in the first shipping month),
+ *  the rest spread evenly to m1; a vessel moves to the next month when the stock would not cover it. Returns { ore: {mm: wmt}, n: {mm: vessels}, end } */
+export function maximize(PY, { res, open, vessel, m0 = 3, m1 = 10, s0 = 4, v0 = 2 }) {
+  const X = months(PY).filter((m, i) => i + 1 >= m0 && i + 1 <= m1), days = X.reduce((a, m) => a + m.days, 0), ore = {}, n = {};
+  let acc = 0; X.forEach((m, i) => { const t = i === X.length - 1 ? res - acc : Math.round((res * m.days) / days); ore[m.p] = t; acc += t; });
+  const SX = X.filter((m) => +m.p.slice(5) >= s0), total = vessel > 0 ? Math.floor((res + open) / vessel) : 0;
+  if (SX.length) { n[SX[0].p] = Math.min(v0, total); const rest = SX.slice(1), left = total - n[SX[0].p]; rest.forEach((m, i) => (n[m.p] = Math.floor(left / rest.length) + (i < left % rest.length ? 1 : 0))); if (!rest.length) n[SX[0].p] = total; }
+  let stock = open; X.forEach((m, i) => { stock += ore[m.p]; let k = n[m.p] || 0; while (k > 0 && stock < k * vessel) { k--; const nx = X[i + 1]; if (nx) n[nx.p] = (n[nx.p] || 0) + 1; } n[m.p] = k; stock -= k * vessel; });
+  return { ore, n, end: stock };
+}
 function opsTab(root, PY, redraw) {
-  const b = baseline(PY - 1), T = targets(PY), X = months(PY), has = Object.keys(T).length > 0;
-  const G = X.map((m) => { const t = T[m.p] || {}, v = (k) => num(t[k]?.target); return { ...m, op: has ? v(K.op) > 0 || v(K.lim) + v(K.mar) + v(K.sap) + v(K.waste) > 0 : false, lim: v(K.lim), mar: v(K.mar), sap: v(K.sap), waste: v(K.waste), ship: v(K.ship), shipN: v(K.shipN) }; });
+  const b = baseline(PY - 1), T = targets(PY), X = months(PY), has = Object.keys(T).length > 0, SH = shippable(PY);
+  const anyClass = X.some((m) => [K.lim, K.mar, K.sap].some((k) => num(T[m.p]?.[k]?.target) > 0));
+  let hold = param(PY, "mix_hold", anyClass ? "0" : "1") === "1", dirty = false;
+  const G = X.map((m) => { const t = T[m.p] || {}, v = (k) => num(t[k]?.target); return { ...m, op: has ? v(K.op) > 0 || v(K.ore) + v(K.waste) > 0 : false, lim: v(K.lim), mar: v(K.mar), sap: v(K.sap), ore: v(K.ore), waste: v(K.waste), ship: v(K.ship), shipN: v(K.shipN) }; });
   const body = h("div", {}), gOre = h("input", { type: "number", step: "any", value: param(PY, "ore_change_pct", "0"), style: "width:70px" }), gW = h("input", { type: "number", step: "any", value: param(PY, "waste_change_pct", "0"), style: "width:70px" });
-  let dirty = false;
+  const vIn = h("input", { type: "number", min: 0, max: 9, value: param(PY, "max_first_vessels", "2"), style: "width:56px" });
+  const szIn = h("input", { type: "number", min: 0, step: 100, value: param(PY, "max_vessel_wmt", b.avgShip > 0 && isFinite(b.avgShip) ? String(Math.round(b.avgShip)) : ""), style: "width:96px" });
+  const ore = (r) => (hold ? r.ore : r.lim + r.mar + r.sap), S = (f) => G.reduce((a, r) => a + f(r), 0);
   const draw = () => {
-    const ore = (r) => r.lim + r.mar + r.sap, S = (f) => G.reduce((a, r) => a + f(r), 0), tOre = S(ore), tW = S((r) => r.waste);
+    const tOre = S(ore), tW = S((r) => r.waste), tS = S((r) => r.ship);
     const cell = (r, k) => h("td", { class: "r" }, numIn(r[k], (v) => { r[k] = v; dirty = true; sums(); }));
-    const oreC = {}, srC = {}, foot = h("tr", {});
-    const sums = () => { for (const r of G) { oreC[r.p].textContent = n0(ore(r)); srC[r.p].textContent = ore(r) ? n2(r.waste / ore(r)) : "–"; }
-      const o = S(ore), w = S((r) => r.waste); foot.replaceChildren(...["Total", `${G.filter((r) => r.op).length} mo.`, n0(S((r) => r.lim)), n0(S((r) => r.mar)), n0(S((r) => r.sap)), n0(o), n0(w), o ? n2(w / o) : "–", n0(S((r) => r.shipN)), n0(S((r) => r.ship)), n0(b.T.ore)].map((x, i) => h("th", { class: i ? "r" : "" }, x))); };
+    const oreC = {}, srC = {}, stC = {}, foot = h("tr", {});
+    const sums = () => { let st = SH.open; for (const r of G) { st += ore(r) - r.ship; if (oreC[r.p]) oreC[r.p].textContent = n0(ore(r)); srC[r.p].textContent = ore(r) ? n2(r.waste / ore(r)) : "–"; stC[r.p].textContent = n0(st); stC[r.p].className = "r" + (st < 0 ? " badtxt" : ""); }
+      const o = S(ore), w = S((r) => r.waste); foot.replaceChildren(...["Total", `${G.filter((r) => r.op).length} mo.`, ...(hold ? [n0(o)] : [n0(S((r) => r.lim)), n0(S((r) => r.mar)), n0(S((r) => r.sap)), n0(o)]), n0(w), o ? n2(w / o) : "–", n0(S((r) => r.shipN)), n0(S((r) => r.ship)), n0(SH.open + o - S((r) => r.ship)), n0(b.T.ore)].map((x, i) => h("th", { class: i ? "r" : "" }, x))); };
     body.replaceChildren(
       kpiCards([{ label: `${PY} Ore Target`, value: n0(tOre), unit: "WMT", sub: b.T.ore ? `${tOre >= b.T.ore ? "+" : "−"}${Math.abs(Math.round(((tOre - b.T.ore) / b.T.ore) * 100))}% vs ${PY - 1} baseline` : "" }, { label: "Waste Target", value: n0(tW), unit: "WMT", sub: `stripping ratio ${tOre ? n2(tW / tOre) : "–"} : 1` },
-        { label: "Shipment Target", value: n0(S((r) => r.ship)), unit: "WMT", sub: `${n0(S((r) => r.shipN))} shipment(s)` }, { label: "Operating Months", value: String(G.filter((r) => r.op).length), sub: G.filter((r) => r.op).map((r) => r.label).join(" ") || "none set" }]),
+        { label: "Shipment Target", value: n0(tS), unit: "WMT", sub: `${n0(S((r) => r.shipN))} shipment(s)` },
+        ...(SH.total > 0 ? [{ label: "Shippable Ore", value: n0(SH.total), unit: "WMT", sub: `resource ${n0(SH.res)} + ${PY - 1} ending stock ${n0(SH.open)}${tOre > SH.res ? ` · mining target exceeds the resource by ${n0(tOre - SH.res)}` : tS > SH.total ? ` · shipments exceed it by ${n0(tS - SH.total)}` : ` · plan ships ${Math.round((tS / SH.total) * 100)}%`}`, tone: tOre > SH.res || tS > SH.total ? "bad" : "" }] : []),
+        { label: "Operating Months", value: String(G.filter((r) => r.op).length), sub: G.filter((r) => r.op).map((r) => r.label).join(" ") || "none set" }]),
       h("div", { class: "tbl" }, h("table", { class: "rep-t plan-grid" },
-        h("thead", {}, h("tr", {}, ["Month", "Operating", "Limonite", "Marginal", "Saprolite", "Total ore", "Waste", "Stripping ratio", "Shipments", "Shipped WMT", `${PY - 1} ore`].map((x, i) => h("th", { class: i ? "r" : "" }, x)))),
+        h("thead", {}, h("tr", {}, ["Month", "Operating", ...(hold ? ["Ore"] : ["Limonite", "Marginal", "Saprolite", "Total ore"]), "Waste", "Stripping ratio", "Shipments", "Shipped WMT", "Ending stock", `${PY - 1} ore`].map((x, i) => h("th", { class: i ? "r" : "" }, x)))),
         h("tbody", {}, G.map((r) => { const cb = h("input", { type: "checkbox", checked: r.op, disabled: ro(), "aria-label": `${r.label} operating` }); cb.onchange = () => { r.op = cb.checked; dirty = true; sums(); };
-          return h("tr", {}, h("td", {}, h("b", {}, r.label)), h("td", { class: "r" }, cb), cell(r, "lim"), cell(r, "mar"), cell(r, "sap"), (oreC[r.p] = h("td", { class: "r" })), cell(r, "waste"), (srC[r.p] = h("td", { class: "r" })), cell(r, "shipN"), cell(r, "ship"), h("td", { class: "r muted" }, n0(b.M[`${PY - 1}${r.p.slice(4)}`]?.ore))); })),
+          return h("tr", {}, h("td", {}, h("b", {}, r.label)), h("td", { class: "r" }, cb), ...(hold ? [cell(r, "ore")] : [cell(r, "lim"), cell(r, "mar"), cell(r, "sap"), (oreC[r.p] = h("td", { class: "r" }))]), cell(r, "waste"), (srC[r.p] = h("td", { class: "r" })), cell(r, "shipN"), cell(r, "ship"), (stC[r.p] = h("td", { class: "r" })), h("td", { class: "r muted" }, n0(b.M[`${PY - 1}${r.p.slice(4)}`]?.ore))); })),
         h("tfoot", {}, foot))),
-      h("div", { class: "cgrid" }, panelT(`${PY} Plan vs ${PY - 1} Baseline`, "Ore WMT per month", "", bars(X, [{ name: `${PY - 1}`, color: "#9AA8B8", get: (m) => b.M[`${PY - 1}${m.p.slice(4)}`]?.ore || 0 }, { name: `${PY} plan`, color: C[0], get: (m) => { const r = G.find((x) => x.p === m.p); return ore(r); } }], "WMT", n0), legend([["#9AA8B8", `${PY - 1} baseline`], [C[0], `${PY} plan`]]))));
+      h("p", { class: "muted small" }, `Ending stock = ${PY - 1} ending inventory (${n0(SH.open)} WMT) + ore mined − shipped, month by month; red means the month ships more than the yard holds.`),
+      h("div", { class: "cgrid" }, panelT(`${PY} Plan vs ${PY - 1} Baseline`, "Ore WMT per month", "", bars(X, [{ name: `${PY - 1}`, color: "#9AA8B8", get: (m) => b.M[`${PY - 1}${m.p.slice(4)}`]?.ore || 0 }, { name: `${PY} plan`, color: C[0], get: (m) => ore(G.find((x) => x.p === m.p)) }], "WMT", n0), legend([["#9AA8B8", `${PY - 1} baseline`], [C[0], `${PY} plan`]])),
+        panelT(`${PY} Mined vs Shipped`, "Plan WMT per month", "", bars(X, [{ name: "Mined", color: C[0], get: (m) => ore(G.find((x) => x.p === m.p)) }, { name: "Shipped", color: C[2], get: (m) => G.find((x) => x.p === m.p).ship }], "WMT", n0), legend([[C[0], "Ore mined"], [C[2], "Ore shipped"]]))));
     sums();
   };
+  const sure = async (what) => !G.some((r) => ore(r) || r.waste || r.ship) ? true : confirmBox(`Replace the ${PY} monthly targets on screen with ${what}? Nothing is saved until you press Save Plan.`, "Replace");
   const prefill = async () => {
     if (!b.has) return toast(`No ${PY - 1} production to pre-fill from`, true);
-    if (has && !(await confirmBox(`Replace the ${PY} monthly targets on screen with the ${PY - 1} baseline adjusted by the change %? Nothing is saved until you press Save Plan.`, "Pre-fill"))) return;
-    const g = 1 + num(gOre.value) / 100, gw = 1 + num(gW.value) / 100; let tOre = 0;
+    if (!(await sure(`the ${PY - 1} baseline adjusted by the change %`))) return;
+    const g = 1 + num(gOre.value) / 100, gw = 1 + num(gW.value) / 100;
     for (const r of G) { const m = b.M[`${PY - 1}${r.p.slice(4)}`], split = m.lim + m.mar + m.sap;   // ore entered without a split follows the month's split, else saprolite
-      const f = (x) => Math.round((split ? x + m.un * (x / split) : 0) * g); r.lim = f(m.lim); r.mar = f(m.mar); r.sap = split ? f(m.sap) : Math.round(m.un * g); r.waste = Math.round(m.waste * gw); r.op = m.ore + m.waste > 0; tOre += r.lim + r.mar + r.sap; }
-    for (const r of G) { r.ship = Math.round((b.M[`${PY - 1}${r.p.slice(4)}`]?.ship || 0) * g); r.shipN = isFinite(b.avgShip) && b.avgShip > 0 ? Math.round(r.ship / b.avgShip) : 0; }
+      const f = (x) => Math.round((split ? x + m.un * (x / split) : 0) * g); r.lim = f(m.lim); r.mar = f(m.mar); r.sap = split ? f(m.sap) : Math.round(m.un * g); r.ore = hold ? Math.round(m.ore * g) : r.lim + r.mar + r.sap; r.waste = Math.round(m.waste * gw); r.op = m.ore + m.waste > 0;
+      r.ship = Math.round((m.ship || 0) * g); r.shipN = isFinite(b.avgShip) && b.avgShip > 0 ? Math.round(r.ship / b.avgShip) : 0; }
     dirty = true; draw(); toast("Pre-filled from the baseline. Review, then Save Plan.");
   };
-  const save = async () => {
-    const list = []; for (const r of G) list.push([r.p, K.lim, r.lim], [r.p, K.mar, r.mar], [r.p, K.sap, r.sap], [r.p, K.ore, r.lim + r.mar + r.sap], [r.p, K.waste, r.waste], [r.p, K.ship, r.ship], [r.p, K.shipN, r.shipN], [r.p, K.op, r.op ? 1 : 0]);
-    try { const n = await saveTargets(list); await setParam(PY, "ore_change_pct", gOre.value || 0); await setParam(PY, "waste_change_pct", gW.value || 0); dirty = false; toast(n ? `Plan saved (${n} target(s) changed)` : "No changes to save"); redraw(); } catch (e) { toast(e.message, true); }
+  const maxPlan = async () => {
+    if (!(SH.res > 0)) return toast("Add the remaining resource under Mine Blocks first", true);
+    if (!(num(szIn.value) > 0)) return toast("Enter the vessel size in WMT first", true);
+    if (!(await sure("the maximum-production plan"))) return;
+    const vessel = Math.round(num(szIn.value)), P = maximize(PY, { res: SH.res, open: SH.open, vessel, v0: num(vIn.value) }), sr = isFinite(b.sr) ? b.sr : 0;
+    hold = true; for (const r of G) { r.lim = r.mar = r.sap = 0; r.ore = P.ore[r.p] || 0; r.waste = Math.round(r.ore * sr); r.shipN = P.n[r.p] || 0; r.ship = r.shipN * vessel; r.op = r.ore > 0 || r.ship > 0; }
+    dirty = true; draw(); toast(`Maximum plan: ${n0(SH.res)} WMT mined Mar–Oct, ${n0(S((r) => r.shipN))} vessels of ${n0(vessel)} WMT. Review, then Save Plan.`);
   };
+  const save = async () => {
+    const list = []; for (const r of G) list.push([r.p, K.lim, hold ? 0 : r.lim], [r.p, K.mar, hold ? 0 : r.mar], [r.p, K.sap, hold ? 0 : r.sap], [r.p, K.ore, ore(r)], [r.p, K.waste, r.waste], [r.p, K.ship, r.ship], [r.p, K.shipN, r.shipN], [r.p, K.op, r.op ? 1 : 0]);
+    try { const n = await saveTargets(list); await setParam(PY, "ore_change_pct", gOre.value || 0); await setParam(PY, "waste_change_pct", gW.value || 0); await setParam(PY, "mix_hold", hold ? 1 : 0); await setParam(PY, "max_first_vessels", vIn.value || 0); if (num(szIn.value) > 0) await setParam(PY, "max_vessel_wmt", szIn.value); dirty = false; toast(n ? `Plan saved (${n} target(s) changed)` : "No changes to save"); redraw(); } catch (e) { toast(e.message, true); }
+  };
+  const holdCb = h("input", { type: "checkbox", checked: hold, id: "mixhold" }); holdCb.onchange = () => { if (holdCb.checked) for (const r of G) r.ore = r.lim + r.mar + r.sap || r.ore; hold = holdCb.checked; dirty = true; draw(); };
   root.append(card(`${PY} Operations Plan`,
-    h("p", { class: "muted small" }, `Monthly targets in WMT, set by Mine Planning and Engineering. They become the plan lines and "% of plan" on the Executive Dashboard. Shipments pre-fill from the months the baseline shipments were loaded.`),
-    ro() ? h("span", { class: "chip" }, "View Only") : h("div", { class: "bar" }, h("label", { class: "row" }, "Ore change % ", gOre), h("label", { class: "row" }, "Waste change % ", gW), btn(`Pre-fill from ${PY - 1} Baseline`, prefill), btn("Save Plan", save, "primary")), body));
+    h("p", { class: "muted small" }, `Monthly targets in WMT, set by Mine Planning and Engineering. They become the plan lines and "% of plan" on the Executive Dashboard. With the ore mix on hold the plan carries total ore only; shipment grade follows the actual inventory and exposed benches.`),
+    ro() ? h("span", { class: "chip" }, "View Only") : h("div", {}, h("div", { class: "bar" }, h("label", { class: "row" }, holdCb, " Hold ore mix (total ore only)"), btn("Save Plan", save, "primary")),
+      h("div", { class: "bar" }, h("label", { class: "row" }, "Vessels in the first shipping month ", vIn), h("label", { class: "row" }, "Vessel size WMT ", szIn), btn("Maximize from Resource", maxPlan), h("span", { class: "muted small" }, "mine March–October, ship from April")),
+      h("div", { class: "bar" }, h("label", { class: "row" }, "Ore change % ", gOre), h("label", { class: "row" }, "Waste change % ", gW), btn(`Pre-fill from ${PY - 1} Baseline`, prefill))), body));
   draw();
+}
+
+/* ---------- Mine Blocks: remaining resource, mining sequence and the map ---------- */
+const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+/** the Operations Plan ore, month by month, drawn from the blocks in sequence order → { byBlock: { id: { wmt, first, last, m: { p: wmt } } }, short } */
+export function sequence(PY, blocks) {
+  const T = targets(PY), left = Object.fromEntries(blocks.map((b) => [b.id, num(b.resource_wmt)])), by = Object.fromEntries(blocks.map((b) => [b.id, { wmt: 0, first: "", last: "", m: {} }]));
+  let short = 0;
+  for (const m of months(PY)) { let need = num(T[m.p]?.[K.ore]?.target);
+    for (const b of blocks) { if (need <= 0) break; const take = Math.min(need, left[b.id]); if (take <= 0) continue; left[b.id] -= take; need -= take; const o = by[b.id]; o.wmt += take; o.m[m.p] = take; o.first ||= m.label; o.last = m.label; }
+    short += need; }
+  return { byBlock: by, short };
+}
+function mapSvg(area, blocks, seq) {
+  const MX = 109500, MY = 110600, G = GEO.rc, whole = area === "parcel", all = whole ? G.boundary.ring : G.blocks.flatMap((b) => b.ring);
+  const x0 = Math.min(...all.map((p) => p[0])), x1 = Math.max(...all.map((p) => p[0])), y0 = Math.min(...all.map((p) => p[1])), y1 = Math.max(...all.map((p) => p[1]));
+  const pad = whole ? 160 : 40, W = (x1 - x0) * MX + 2 * pad, H = (y1 - y0) * MY + 2 * pad, X = (p) => ((p[0] - x0) * MX + pad).toFixed(1), Y = (p) => ((y1 - p[1]) * MY + pad).toFixed(1), path = (r, close) => "M" + r.map((p) => X(p) + " " + Y(p)).join("L") + (close ? "Z" : "");
+  const fs = Math.max(11, W / 60), halo = "paint-order:stroke;stroke:var(--card);stroke-width:4px", out = [`<svg viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" class="planmap${whole ? " tall" : ""}" role="img" aria-label="${esc(whole ? G.boundary.name : G.name)} map">`];
+  out.push(`<path d="${path(G.boundary.ring, true)}" fill="none" style="stroke:var(--c3)" stroke-width="${whole ? 10 : 4}"><title>${esc(G.boundary.name)}: ${n0(G.boundary.ha)} ha</title></path>`);
+  if (!whole) for (const l of G.lines) out.push(`<path d="${path(l)}" fill="none" style="stroke:var(--c-ink2)" stroke-width="1" opacity=".45"/>`);
+  for (const g of G.blocks) { const b = blocks.find((x) => x.name === g.name), s = b && seq.byBlock[b.id], res = num(b?.resource_wmt), f = res ? Math.min(1, (s?.wmt || 0) / res) : 0, cx = (g.ring[0][0] + g.ring[1][0]) / 2, cy = (g.ring[0][1] + g.ring[2][1]) / 2;
+    out.push(`<path d="${path(g.ring, true)}" style="fill:var(--c1);stroke:var(--c-ink)" fill-opacity="${(0.06 + 0.3 * f).toFixed(2)}" stroke-width="${whole ? 5 : 2}"><title>${esc(g.name)}: ${n0(res)} WMT remaining, ${n0(s?.wmt || 0)} WMT planned</title></path>`);
+    if (whole) out.push(`<text x="${X([cx])}" y="${(+Y([0, cy]) + fs * 0.35).toFixed(1)}" text-anchor="middle" font-size="${fs.toFixed(1)}" font-weight="700" style="fill:var(--c-ink);${halo}">${esc(g.name.replace("Block ", ""))}</text>`);
+    else out.push(`<text x="${X([cx])}" y="${(+Y([0, cy]) - fs * 0.9).toFixed(1)}" text-anchor="middle" font-size="${(fs * 1.15).toFixed(1)}" font-weight="700" style="fill:var(--c-ink);${halo}">${esc(g.name)}${b?.seq ? " · #" + b.seq : ""}</text>`,
+      `<text x="${X([cx])}" y="${(+Y([0, cy]) + fs * 0.4).toFixed(1)}" text-anchor="middle" font-size="${fs.toFixed(1)}" style="fill:var(--c-ink);${halo}">${g.ha} ha · ${n0(res)} WMT</text>`,
+      `<text x="${X([cx])}" y="${(+Y([0, cy]) + fs * 1.7).toFixed(1)}" text-anchor="middle" font-size="${fs.toFixed(1)}" style="fill:var(--c-ink);${halo}">${s?.wmt ? `planned ${n0(s.wmt)} (${Math.round(f * 100)}%)` : "not in plan"}</text>`); }
+  if (whole) out.push(`<text x="${(W / 2).toFixed(0)}" y="${(pad * 0.55).toFixed(0)}" text-anchor="middle" font-size="${(fs * 1.2).toFixed(1)}" font-weight="700" style="fill:var(--c-ink)">${esc(G.boundary.name)} · ${n0(G.boundary.ha)} ha</text>`);
+  const bar = whole ? 1000 : 200; out.push(`<path d="M${pad} ${(H - 14).toFixed(0)}h${bar}" style="stroke:var(--c-ink)" stroke-width="${whole ? 8 : 3}"/><text x="${pad + bar + 12}" y="${(H - 6).toFixed(0)}" font-size="${fs.toFixed(1)}" style="fill:var(--c-ink2)">${bar >= 1000 ? bar / 1000 + " km" : bar + " m"}</text><text x="${(W - pad * 0.4).toFixed(0)}" y="${(pad * 0.7).toFixed(0)}" text-anchor="end" font-size="${fs.toFixed(1)}" style="fill:var(--c-ink2)">N ↑</text></svg>`);
+  const d = h("div", { class: "planmap-box" + (whole ? " tall" : "") }); d.innerHTML = out.join(""); return d;
+}
+function blocksTab(root, PY, redraw) {
+  const blocks = DB.live("mine_block").filter((b) => b.active !== false).sort((a, b) => (num(a.seq) || 99) - (num(b.seq) || 99) || String(a.name).localeCompare(String(b.name)));
+  if (!blocks.length) return root.append(card("Mine Blocks", h("p", { class: "muted" }, "No mine blocks yet. Add them under Master Data → ENV / MPE → Mine Blocks (name, area, remaining resource, mining sequence).")));
+  const S = sequence(PY, blocks), X = months(PY), res = blocks.reduce((a, b) => a + num(b.resource_wmt), 0), plan = blocks.reduce((a, b) => a + S.byBlock[b.id].wmt, 0) + S.short, area = pref("plan_map", "rc") === "parcel" ? "parcel" : "rc", SH = shippable(PY);
+  const asOf = blocks.map((b) => b.resource_as_of).filter(Boolean).sort().pop(), seqIn = {};
+  const saveSeq = async () => { try { const ops = blocks.filter((b) => num(seqIn[b.id].value) !== num(b.seq)).map((b) => [{ seq: num(seqIn[b.id].value) }, b]); if (!ops.length) return toast("No changes to save"); await DB.saveMany("mine_block", ops); toast("Mining sequence saved"); redraw(); } catch (e) { toast(e.message, true); } };
+  const used = X.filter((m) => blocks.some((b) => S.byBlock[b.id].m[m.p]));
+  root.append(
+    h("p", { class: "muted small" }, `Remaining resource by block from Mine Planning and Engineering${asOf ? `, as of ${asOf}` : ""}. No pit design yet, so the ${PY} ore targets are drawn from the blocks in mining-sequence order until each block's resource is used up. Change the sequence to test another order.`),
+    kpiCards([{ label: "Shippable Ore", value: n0(SH.total), unit: "WMT", sub: `resource + ${PY - 1} ending stock ${n0(SH.open)}` }, { label: "Remaining Resource", value: n0(res), unit: "WMT", sub: `${blocks.length} block(s), in situ` }, { label: `${PY} Ore Target`, value: n0(plan), unit: "WMT", sub: plan ? `${Math.round((plan / res) * 100)}% of the resource` : "save the Operations Plan first" },
+      { label: `Remaining After ${PY}`, value: n0(Math.max(0, res - plan)), unit: "WMT", sub: S.short > 0 ? `plan exceeds the resource by ${n0(S.short)} WMT` : "", tone: S.short > 0 ? "bad" : "" }, { label: "Mine Life at Plan Rate", value: plan ? (res / plan).toFixed(1) : "–", unit: plan ? "years" : "", sub: "remaining resource ÷ yearly ore target" }]),
+    S.short > 0 ? h("div", { class: "xgaps", role: "status" }, h("b", {}, "Plan exceeds resource "), `The ${PY} ore target is ${n0(S.short)} WMT more than the blocks hold. Lower the target or add resource (new blocks, updated estimates).`) : "",
+    card("Map", h("div", { class: "bar" }, h("div", { class: "seg" }, [["rc", "South Pit Blocks"], ["parcel", "Parcel 2 (MPSA)"]].map(([k, l]) => h("button", { class: k === area ? "on" : "", onclick: () => { setPref("plan_map", k); redraw(); } }, l)))), mapSvg(area, blocks, S),
+      h("p", { class: "muted small" }, `Copper line: ${GEO.rc.boundary.name} boundary (${n0(GEO.rc.boundary.ha)} ha, from the KMZ). Block outlines are approximate: edges from the clipped active-area linework, heights from the stated block areas. Darker fill = more of the block mined in the plan. North Pit has no outline in the files. Casiguran is left out until its confirmation drilling is done.`)),
+    card(`Blocks and ${PY} Sequence`, h("div", { class: "tbl" }, h("table", { class: "rep-t small" },
+      h("thead", {}, h("tr", {}, ["Sequence", "Block", "Pit", "Area (ha)", "Resource (WMT)", `Planned ${PY} (WMT)`, "Months", "Remaining after", "Depleted"].map((x, i) => h("th", { class: i > 2 ? "r" : "" }, x)))),
+      h("tbody", {}, blocks.map((b) => { const o = S.byBlock[b.id], r = num(b.resource_wmt); seqIn[b.id] = h("input", { type: "number", min: 1, value: b.seq || "", style: "width:64px", disabled: ro(), "aria-label": `${b.name} sequence` });
+        return h("tr", {}, h("td", {}, seqIn[b.id]), h("td", {}, h("b", {}, b.name), b.remarks ? h("div", { class: "muted small" }, b.remarks) : ""), h("td", {}, b.pit || "–"), ...[b.area_ha ?? "–", n0(r), n0(o.wmt), o.first ? (o.first === o.last ? o.first : `${o.first}–${o.last}`) : "–", n0(r - o.wmt), r ? Math.round((o.wmt / r) * 100) + "%" : "–"].map((x) => h("td", { class: "r" }, String(x)))); })),
+      h("tfoot", {}, h("tr", {}, ["", "Total", "", n2(blocks.reduce((a, b) => a + num(b.area_ha), 0)), n0(res), n0(plan - S.short), "", n0(res - plan + S.short), res ? Math.round(((plan - S.short) / res) * 100) + "%" : ""].map((x, i) => h("th", { class: i > 2 ? "r" : "" }, x)))))),
+      ro() ? "" : h("div", { class: "bar" }, btn("Save Sequence", saveSeq, "primary"), h("span", { class: "muted small" }, "Resource figures are edited under Master Data → ENV / MPE → Mine Blocks."))),
+    used.length ? card(`${PY} Mining Schedule by Block`, h("div", { class: "tbl" }, h("table", { class: "rep-t small" }, h("thead", {}, h("tr", {}, ["Block", ...used.map((m) => m.label), "Total"].map((x, i) => h("th", { class: i ? "r" : "" }, x)))),
+      h("tbody", {}, blocks.filter((b) => S.byBlock[b.id].wmt).map((b) => h("tr", {}, [b.name, ...used.map((m) => (S.byBlock[b.id].m[m.p] ? n0(S.byBlock[b.id].m[m.p]) : "")), n0(S.byBlock[b.id].wmt)].map((x, i) => h("td", { class: i ? "r" : "" }, x))))))),
+      h("p", { class: "muted small" }, "Ore WMT per month. Waste is not allocated to blocks until there is a pit design.")) : "");
 }
 
 /* ---------- 3. Resource Plan ---------- */
@@ -215,13 +304,13 @@ function programTab(root, PY, pg, redraw) {
 /** the Planning page */
 export function planning(root) {
   const tabs = h("div", { class: "tabs" }), body = h("div", {});
-  const MODS = [["base", "Baseline"], ["ops", "Operations Plan"], ["res", "Resource Plan"], ["ASDMP", "ASDMP"], ["AEPEP", "AEPEP"], ["ASHP", "ASHP"]];
+  const MODS = [["base", "Baseline"], ["ops", "Operations Plan"], ["blocks", "Mine Blocks"], ["res", "Resource Plan"], ["ASDMP", "ASDMP"], ["AEPEP", "AEPEP"], ["ASHP", "ASHP"]];
   const draw = () => {
     const PY = planYear(), m = MODS.some((x) => x[0] === pref("plan_mod", "base")) ? pref("plan_mod", "base") : "base", pane = h("div", { class: "dash" }), cy = new Date().getFullYear();
     const ys = h("select", { title: "Plan year", onchange: (e) => { setPref("plan_year", e.target.value); draw(); } }, [...new Set([cy, cy + 1, cy + 2, PY])].sort().map((y) => h("option", { value: y, selected: y === PY }, `Plan year ${y}`)));
     tabs.replaceChildren(...MODS.map(([k, l]) => h("button", { class: k === m ? "on" : "", onclick: () => { setPref("plan_mod", k); draw(); } }, k === "base" ? `${PY - 1} Baseline` : l)), h("span", { style: "margin-left:auto" }, ys));
     body.replaceChildren(pane);
-    if (m === "base") baselineTab(pane, PY, draw); else if (m === "ops") opsTab(pane, PY, draw); else if (m === "res") resourceTab(pane, PY, draw); else programTab(pane, PY, m, draw);
+    if (m === "base") baselineTab(pane, PY, draw); else if (m === "ops") opsTab(pane, PY, draw); else if (m === "blocks") blocksTab(pane, PY, draw); else if (m === "res") resourceTab(pane, PY, draw); else programTab(pane, PY, m, draw);
   };
   root.append(tabs, body); draw();
 }

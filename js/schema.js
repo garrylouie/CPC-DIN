@@ -6198,6 +6198,78 @@ export const SCHEMA = {
   "where": null,
   "order": null
  },
+ "mine_block": {
+  "title": "Mine Blocks",
+  "fields": [
+   {
+    "n": "name",
+    "t": "text",
+    "l": "Block",
+    "req": true
+   },
+   {
+    "n": "pit",
+    "t": "text",
+    "l": "Pit / area"
+   },
+   {
+    "n": "area_ha",
+    "t": "num",
+    "l": "Area (ha)",
+    "min": 0
+   },
+   {
+    "n": "resource_wmt",
+    "t": "num",
+    "l": "Remaining resource (WMT)",
+    "min": 0
+   },
+   {
+    "n": "resource_as_of",
+    "t": "date",
+    "l": "Resource as of"
+   },
+   {
+    "n": "seq",
+    "t": "int",
+    "l": "Mining sequence",
+    "min": 0
+   },
+   {
+    "n": "source",
+    "t": "text",
+    "l": "Source"
+   },
+   {
+    "n": "active",
+    "t": "bool",
+    "l": "Active",
+    "d": true
+   },
+   {
+    "n": "remarks",
+    "t": "text",
+    "l": "Remarks"
+   }
+  ],
+  "label": "name",
+  "uniq": [
+   "name"
+  ],
+  "cols": [
+   "seq",
+   "name",
+   "pit",
+   "area_ha",
+   "resource_wmt",
+   "resource_as_of",
+   "source",
+   "active"
+  ],
+  "group": "MPE",
+  "where": null,
+  "order": null
+ },
  "user_table_01": {
   "title": "Custom table 01",
   "fields": [
