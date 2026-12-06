@@ -2,7 +2,7 @@
 // and the three annual programs: ASDMP (social development), AEPEP (environment) and ASHP (safety and health).
 // Monthly targets live in plan_target (the Executive Dashboard reads them). Peso budgets live in plan_budget / plan_cost, which the server shows only to
 // Admin, OM, RMM and the superintendent of the program's department.
-import { prodRows, tfOf, dsrTf, shipAlloc } from "./tf.js";
+import { prodRows, tfOf, dsrTf, shipAlloc, inHouse } from "./tf.js";
 import * as DB from "./db.js";
 import * as Auth from "./auth.js";
 import { h, card, btn, toast, confirmBox } from "./ui.js";
@@ -23,19 +23,19 @@ const months = (y) => MON.map((l, i) => ({ p: `${y}-${pad(i + 1)}`, label: l, da
 
 /* ---------- baseline: the actuals of a year ---------- */
 export function baseline(B) {
-  const M = Object.fromEntries(months(B).map((m) => [m.p, { ...m, ore: 0, lim: 0, mar: 0, sap: 0, un: 0, waste: 0, ship: 0, shipN: 0, mine: 0, marine: 0, mh: 0 }]));
+  const M = Object.fromEntries(months(B).map((m) => [m.p, { ...m, ore: 0, lim: 0, mar: 0, sap: 0, un: 0, waste: 0, ship: 0, shipN: 0, own: 0, mine: 0, marine: 0, mh: 0 }]));
   for (const r of prodRows()) { const x = M[String(r.period || "").slice(0, 7)]; if (!x) continue;
     const lim = num(r.limonite_wmt), sap = num(r.saprolite_wmt), mar = num(r.transition_wmt) + num(r.lowgrade_wmt), ore = num(r.ore_wmt) || lim + sap + mar;
-    x.ore += ore; x.lim += lim; x.sap += sap; x.mar += mar; x.un += Math.max(0, ore - lim - sap - mar); x.waste += num(r.waste_wmt) + num(r.topsoil_wmt); }
+    x.ore += ore; x.lim += lim; x.sap += sap; x.mar += mar; x.un += Math.max(0, ore - lim - sap - mar); x.waste += num(r.waste_wmt) + num(r.topsoil_wmt); if (inHouse(r)) x.own += ore + num(r.waste_wmt) + num(r.topsoil_wmt); }
   let shipT = 0, shipN = 0;
   for (const a of shipAlloc()) { const x = M[a.p]; if (!x) continue; x.ship += a.wmt; shipT += a.wmt; if (a.last) { x.shipN++; shipN++; } }
   for (const r of DB.live("fuel_txn")) { const x = M[String(r.txn_date).slice(0, 7)]; if (!x || r.txn_type !== "Issuance") continue; if (r.craft_id) x.marine += num(r.liters); else x.mine += num(r.liters); }
   for (const r of DB.live("safety_monthly")) { const x = M[String(r.period || "").slice(0, 7)]; if (x) x.mh += num(r.manhours); }
   const L = Object.values(M), op = L.filter((m) => m.ore + m.waste > 0), s = (f, A = L) => A.reduce((a, m) => a + f(m), 0);
-  const T = { ore: s((m) => m.ore), lim: s((m) => m.lim), mar: s((m) => m.mar), sap: s((m) => m.sap), un: s((m) => m.un), waste: s((m) => m.waste), mine: s((m) => m.mine), marine: s((m) => m.marine), mh: s((m) => m.mh), ship: shipT, shipN, days: s((m) => m.days, op) };
+  const T = { ore: s((m) => m.ore), lim: s((m) => m.lim), mar: s((m) => m.mar), sap: s((m) => m.sap), un: s((m) => m.un), waste: s((m) => m.waste), own: s((m) => m.own), mine: s((m) => m.mine), marine: s((m) => m.marine), mh: s((m) => m.mh), ship: shipT, shipN, days: s((m) => m.days, op) };
   const eq = typeKpis(`${B}-01-01`, `${B}-12-31`);
   return { B, M, L, op, T, eq, moved: T.ore + T.waste, sr: T.waste / T.ore, orePerDay: T.ore / T.days, avgShip: shipN ? shipT / shipN : NaN,
-    mineRate: T.mine / (T.ore + T.waste), marineRate: shipT ? T.marine / shipT : NaN, mhRate: T.mh ? T.mh / (T.ore + T.waste) : NaN, has: T.ore + T.waste > 0 };
+    mineRate: T.own > 0 ? T.mine / T.own : NaN, ownShare: T.ore + T.waste > 0 ? T.own / (T.ore + T.waste) : NaN, marineRate: shipT ? T.marine / shipT : NaN, mhRate: T.mh ? T.mh / (T.ore + T.waste) : NaN, has: T.ore + T.waste > 0 };
 }
 
 /* ---------- plan_target and plan_param helpers ---------- */
@@ -70,7 +70,7 @@ function baselineTab(root, PY, redraw) {
     h("p", { class: "muted small" }, `${PY - 1} had no approved plan, so its actuals are the baseline for ${PY}. Figures are as recorded; fix the source entries if a month is incomplete.`),
     kpiCards([{ label: "Ore Mined", value: n0(b.T.ore), unit: "WMT", sub: `${b.op.length} operating month(s)` }, { label: "Waste", value: n0(b.T.waste), unit: "WMT", sub: `stripping ratio ${n2(b.sr)} : 1` },
       { label: "Ore per Operating Day", value: n0(b.orePerDay), unit: "WMT", sub: `${n0(b.T.days)} calendar days in operating months` }, { label: "Ore Mix", value: `${pct(b.T.lim)} / ${pct(b.T.mar)} / ${pct(b.T.sap)}`, sub: "limonite / marginal / saprolite" },
-      { label: "Ore Shipped", value: n0(b.T.ship), unit: "WMT", sub: `${b.T.shipN} shipment(s) · avg ${n0(b.avgShip)} WMT` }, { label: "Mine Fuel Rate", value: n2(b.mineRate), unit: "L/WMT", sub: `${n0(b.T.mine)} L, excludes marine` },
+      { label: "Ore Shipped", value: n0(b.T.ship), unit: "WMT", sub: `${b.T.shipN} shipment(s) · avg ${n0(b.avgShip)} WMT` }, { label: "Mine Fuel Rate", value: n2(b.mineRate), unit: "L/WMT", sub: `${n0(b.T.mine)} L ÷ ${n0(b.T.own)} in-house WMT · contractors buy their own fuel` },
       { label: "Marine Fuel", value: n0(b.T.marine), unit: "L", sub: isFinite(b.marineRate) ? `${n2(b.marineRate)} L per WMT shipped` : "no shipments recorded" }, { label: "Man-hours", value: b.T.mh ? n0(b.T.mh) : "–", sub: b.T.mh ? `${n2(b.mhRate)} per WMT moved` : "no Safety reports" }]),
     h("div", { class: "cgrid" }, panelT(`Ore and Waste by Month, ${PY - 1}`, "WMT per month", "", bars(X, [{ name: "Ore", color: C[0], get: (m) => m.ore }, { name: "Waste", color: C[1], get: (m) => m.waste }], "WMT", n0), legend([[C[0], "Ore"], [C[1], "Waste"]])),
       panelT(`Fuel Issued by Month, ${PY - 1}`, "Litres, mine and marine", "", bars(X, [{ name: "Mine", color: C[1], get: (m) => m.mine }, { name: "Marine", color: C[2], get: (m) => m.marine }], "L", n0), legend([[C[1], "Mine"], [C[2], "Marine"]]))),
@@ -229,26 +229,26 @@ function blocksTab(root, PY, redraw) {
 function resourceTab(root, PY, redraw) {
   const b = baseline(PY - 1), T = targets(PY), X = months(PY), v = (p, k) => num(T[p]?.[k]?.target);
   if (!X.some((m) => v(m.p, K.ore) + v(m.p, K.waste) > 0)) return root.append(card(`${PY} Resource Plan`, h("p", { class: "muted" }, "Save the Operations Plan first. Fuel, equipment hours and man-hours are derived from its monthly targets.")));
-  const P = { mine: num(param(PY, "mine_l_per_wmt", isFinite(b.mineRate) ? b.mineRate.toFixed(3) : "1")), marine: num(param(PY, "marine_l_per_wmt", isFinite(b.marineRate) ? b.marineRate.toFixed(3) : "0")), cover: num(param(PY, "fuel_cover_days", "15")), mh: num(param(PY, "manhours_per_wmt", isFinite(b.mhRate) ? b.mhRate.toFixed(4) : "0")) };
+  const P = { mine: num(param(PY, "mine_l_per_wmt", isFinite(b.mineRate) ? b.mineRate.toFixed(3) : "1")), marine: num(param(PY, "marine_l_per_wmt", isFinite(b.marineRate) ? b.marineRate.toFixed(3) : "0")), cover: num(param(PY, "fuel_cover_days", "15")), own: num(param(PY, "inhouse_share_pct", isFinite(b.ownShare) ? String(Math.round(b.ownShare * 100)) : "100")), mh: num(param(PY, "manhours_per_wmt", isFinite(b.mhRate) ? b.mhRate.toFixed(4) : "0")) };
   const body = h("div", {});
   const draw = () => {
-    const R = X.map((m) => { const moved = v(m.p, K.ore) + v(m.p, K.waste), ship = v(m.p, K.ship); return { ...m, moved, ship, mine: moved * P.mine, marine: ship * P.marine, mh: moved * P.mh }; }), S = (f) => R.reduce((a, r) => a + f(r), 0);
+    const R = X.map((m) => { const moved = v(m.p, K.ore) + v(m.p, K.waste), ship = v(m.p, K.ship); return { ...m, moved, ship, own: (moved * P.own) / 100, mine: ((moved * P.own) / 100) * P.mine, marine: ship * P.marine, mh: moved * P.mh }; }), S = (f) => R.reduce((a, r) => a + f(r), 0);
     const moved = S((r) => r.moved), fuel = S((r) => r.mine + r.marine), peak = R.reduce((a, r) => (r.mine + r.marine > a.mine + a.marine ? r : a), R[0]), peakDay = (peak.mine + peak.marine) / peak.days;
     body.replaceChildren(
       kpiCards([{ label: "Fuel Required", value: n0(fuel), unit: "L", sub: `mine ${n0(S((r) => r.mine))} · marine ${n0(S((r) => r.marine))}` }, { label: "Peak Month", value: n0(peak.mine + peak.marine), unit: "L", sub: `${peak.label} · ${n0(peakDay)} L/day` },
         { label: "Minimum Stock at Peak", value: n0(peakDay * P.cover), unit: "L", sub: `${P.cover} days of cover` }, { label: "Man-hours", value: P.mh ? n0(S((r) => r.mh)) : "–", sub: P.mh ? `${P.mh} per WMT moved` : "set a rate, or enter Safety reports" }]),
-      h("div", { class: "tbl" }, h("table", { class: "rep-t small" }, h("thead", {}, h("tr", {}, ["Month", "WMT moved", "Shipped WMT", "Mine fuel (L)", "Marine fuel (L)", "Total fuel (L)", "Avg L/day", "Man-hours"].map((x, i) => h("th", { class: i ? "r" : "" }, x)))),
-        h("tbody", {}, R.map((r) => h("tr", {}, [r.label, n0(r.moved), n0(r.ship), n0(r.mine), n0(r.marine), n0(r.mine + r.marine), n0((r.mine + r.marine) / r.days), P.mh ? n0(r.mh) : "–"].map((x, i) => h("td", { class: i ? "r" : "" }, x))))),
-        h("tfoot", {}, h("tr", {}, ["Total", n0(moved), n0(S((r) => r.ship)), n0(S((r) => r.mine)), n0(S((r) => r.marine)), n0(fuel), "", P.mh ? n0(S((r) => r.mh)) : "–"].map((x, i) => h("th", { class: i ? "r" : "" }, x)))))),
+      h("div", { class: "tbl" }, h("table", { class: "rep-t small" }, h("thead", {}, h("tr", {}, ["Month", "WMT moved", "In-house WMT", "Shipped WMT", "Mine fuel (L)", "Marine fuel (L)", "Total fuel (L)", "Avg L/day", "Man-hours"].map((x, i) => h("th", { class: i ? "r" : "" }, x)))),
+        h("tbody", {}, R.map((r) => h("tr", {}, [r.label, n0(r.moved), n0(r.own), n0(r.ship), n0(r.mine), n0(r.marine), n0(r.mine + r.marine), n0((r.mine + r.marine) / r.days), P.mh ? n0(r.mh) : "–"].map((x, i) => h("td", { class: i ? "r" : "" }, x))))),
+        h("tfoot", {}, h("tr", {}, ["Total", n0(moved), n0(S((r) => r.own)), n0(S((r) => r.ship)), n0(S((r) => r.mine)), n0(S((r) => r.marine)), n0(fuel), "", P.mh ? n0(S((r) => r.mh)) : "–"].map((x, i) => h("th", { class: i ? "r" : "" }, x)))))),
       card("Equipment Hours Required", b.eq.length && b.moved ? h("div", { class: "tbl" }, h("table", { class: "rep-t small" }, h("thead", {}, h("tr", {}, ["Type", `${PY - 1} units`, `${PY - 1} operating h`, "h per 1,000 WMT", `${PY} hours required`, `Units at ${PY - 1} hours per unit`].map((x, i) => h("th", { class: i ? "r" : "" }, x)))),
         h("tbody", {}, b.eq.map((o) => { const need = (o.opc / b.moved) * moved, per = o.units ? o.opc / o.units : NaN; return h("tr", {}, [o.ty.replace(/_/g, " "), o.units, n0(o.opc), n2((o.opc / b.moved) * 1000), n0(need), per > 0 ? String(Math.ceil(need / per)) : "–"].map((x, i) => h("td", { class: i ? "r" : "" }, String(x)))); })))) : h("p", { class: "muted" }, `No ${PY - 1} EUR data to scale from.`),
         h("p", { class: "muted small" }, `Estimate only: ${PY - 1} operating hours per WMT moved, scaled to the ${PY} plan. It assumes the same haul distances, availability and utilization; dump trucks are not included.`)));
   };
   const rate = (label, k, key) => h("label", { class: "row" }, label + " ", numIn(P[k], (x) => { P[k] = x; draw(); }, 84));
-  const save = async () => { try { for (const [k, key] of [["mine", "mine_l_per_wmt"], ["marine", "marine_l_per_wmt"], ["cover", "fuel_cover_days"], ["mh", "manhours_per_wmt"]]) await setParam(PY, key, P[k]);
-    const n = await saveTargets(X.flatMap((m) => { const moved = v(m.p, K.ore) + v(m.p, K.waste); return [[m.p, K.fmine, Math.round(moved * P.mine)], [m.p, K.fmar, Math.round(v(m.p, K.ship) * P.marine)], [m.p, K.mh, Math.round(moved * P.mh)]]; })); toast(`Resource targets saved (${n} changed)`); redraw(); } catch (e) { toast(e.message, true); } };
-  root.append(card(`${PY} Resource Plan`, h("p", { class: "muted small" }, `Derived from the Operations Plan with ${PY - 1} baseline rates. Change a rate to test a scenario; Save stores the rates and the monthly fuel and man-hour targets.`),
-    h("div", { class: "bar" }, rate("Mine L per WMT moved", "mine"), rate("Marine L per WMT shipped", "marine"), rate("Fuel cover (days)", "cover"), rate("Man-hours per WMT moved", "mh"), ro() ? "" : btn("Save Resource Targets", save, "primary")), body));
+  const save = async () => { try { for (const [k, key] of [["own", "inhouse_share_pct"], ["mine", "mine_l_per_wmt"], ["marine", "marine_l_per_wmt"], ["cover", "fuel_cover_days"], ["mh", "manhours_per_wmt"]]) await setParam(PY, key, P[k]);
+    const n = await saveTargets(X.flatMap((m) => { const moved = v(m.p, K.ore) + v(m.p, K.waste); return [[m.p, K.fmine, Math.round(((moved * P.own) / 100) * P.mine)], [m.p, K.fmar, Math.round(v(m.p, K.ship) * P.marine)], [m.p, K.mh, Math.round(moved * P.mh)]]; })); toast(`Resource targets saved (${n} changed)`); redraw(); } catch (e) { toast(e.message, true); } };
+  root.append(card(`${PY} Resource Plan`, h("p", { class: "muted small" }, `Derived from the Operations Plan with ${PY - 1} baseline rates. Site fuel covers in-house work only (contractors buy their own fuel), so mine fuel = WMT moved × in-house share × litres per in-house WMT. Change a rate to test a scenario; Save stores the rates and the monthly fuel and man-hour targets.`),
+    h("div", { class: "bar" }, rate("In-house share of WMT moved %", "own"), rate("Mine L per in-house WMT", "mine"), rate("Marine L per WMT shipped", "marine"), rate("Fuel cover (days)", "cover"), rate("Man-hours per WMT moved", "mh"), ro() ? "" : btn("Save Resource Targets", save, "primary")), body));
   draw();
 }
 

@@ -6,6 +6,9 @@ const ORE = ["ore_wmt", "limonite_wmt", "saprolite_wmt", "transition_wmt", "lowg
 const par = (y, k) => { const r = DB.live("plan_param").find((x) => +x.year === +y && x.key === k); return r ? +r.value : NaN; };
 /** { nominal, effective, factor } for a year; factor 1 when no correction is set */
 export function tfOf(y) { const n = par(y, "ore_tf_nominal"), e = par(y, "ore_tf_effective"); return { nominal: n, effective: e, factor: n > 0 && e > 0 ? e / n : 1 }; }
+/** In-house production: the operator is the company itself (name CPC / Century Peak, or contractor type "In-house"). Site fuel covers in-house work only;
+ *  contractors buy their own fuel, so fuel per WMT is measured against in-house tonnage. */
+export function inHouse(r) { const c = DB.live("contractor").find((x) => x.id === r.operator_id); return !!c && (/^in.?house$/i.test(c.contractor_type || "") || /^(cpc|century peak)\b/i.test(c.name || "")); }
 /** Monthly Production rows with ore tonnage corrected */
 export function prodRows() {
   const F = {};
