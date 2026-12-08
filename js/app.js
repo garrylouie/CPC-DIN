@@ -41,8 +41,20 @@ function login() {
       localStorage.setItem("cpcdin_uid", s.user.id); boot();
     } catch (e) { msg.textContent = e.message; }
   };
+  const forgot = async () => { msg.className = "badtxt"; msg.textContent = ""; if (!email.value.trim()) return void (msg.textContent = "Enter your email above first, then press Forgot password.");
+    try { await Auth.recover(email.value.trim()); msg.className = "muted"; msg.textContent = "If this email has an account, a reset link has been sent to it. Open the link on this device to set a new password. Check the spam folder too."; } catch (e) { msg.textContent = e.message; } };
   screen(h("div", { class: "login" }, h("div", { class: "box" }, h("img", { src: "icons/icon-192.png", alt: "" }), h("h1", {}, "CPC-DIN"), h("p", { class: "muted" }, "Sign in"), email, pw, msg,
-    btn("Sign in", go(Auth.signIn), "primary"), h("p", { class: "muted small" }, "First time? The first account created becomes the administrator."), btn("Create account", go(Auth.signUp)))));
+    btn("Sign in", go(Auth.signIn), "primary"), btn("Forgot password?", forgot),
+    h("p", { class: "muted small" }, "First time? The first account created becomes the administrator."), btn("Create account", go(Auth.signUp)))));
+}
+/** opened from the emailed reset link: the person types a new password; nothing else is shown until it is set */
+function newPassword(rec) {
+  history.replaceState(null, "", location.pathname + location.search);   // the one-time token must not stay in the address bar
+  if (rec.error) return screen(h("div", { class: "login" }, h("div", { class: "box" }, h("h1", {}, "Reset link not valid"), h("p", { class: "badtxt" }, rec.error + ". Reset links work once and expire; ask for a new one."), btn("Back to sign in", login, "primary"))));
+  const a = h("input", { type: "password", placeholder: "New password", autocomplete: "new-password" }), b = h("input", { type: "password", placeholder: "Repeat new password", autocomplete: "new-password" }), msg = h("p", { class: "badtxt" });
+  const save = async () => { msg.textContent = ""; if (a.value.length < 6) return void (msg.textContent = "Use at least 6 characters."); if (a.value !== b.value) return void (msg.textContent = "The two passwords are not the same.");
+    try { const j = await Auth.setPassword(a.value, rec); if (localStorage.getItem("cpcdin_uid") && localStorage.getItem("cpcdin_uid") !== j.id) await DB.wipeLocal(); localStorage.setItem("cpcdin_uid", j.id); boot(); } catch (e) { msg.textContent = e.message; } };
+  screen(h("div", { class: "login" }, h("div", { class: "box" }, h("img", { src: "icons/icon-192.png", alt: "" }), h("h1", {}, "Set a new password"), a, b, msg, btn("Save password", save, "primary"), btn("Cancel", login))));
 }
 function noAccess() {
   screen(h("div", { class: "login" }, h("div", { class: "box" }, h("h1", {}, "No access yet"), h("p", {}, "You are signed in as " + (Auth.session()?.user?.email || "") + ", but the administrator has not given you access."), btn("Sign out", signOut))));
@@ -97,6 +109,7 @@ function shell() {
 const go = (r) => { if (route() === r && location.hash === "#" + r) return redraw(); location.hash = r; };
 async function boot() {
   await DB.init();
+  const rec = Auth.recoveryFromUrl(); if (rec) return newPassword(rec);
   if (!Auth.session()) return login();
   let role = Auth.role(); try { role = await Auth.membership(); } catch { /* offline: keep what the last sign-in found */ }
   if (!role) return noAccess();

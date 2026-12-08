@@ -178,6 +178,11 @@ export function master(root) {
 export function more(root, go, signOut) {
   root.append(card("Master data", h("p", { class: "muted" }, "Lists the app picks from: equipment, people, places, materials, routes, rates and vessels."), h("div", { class: "bar" }, btn("Open master data", () => go("master"), "primary"))));
   if (isAdmin()) root.append(card("Users and access", h("p", { class: "muted" }, "Enroll people, set roles and turn access off or on."), h("div", { class: "bar" }, btn("Open user enrollment", () => { setPref("mgroup", "Users"); go("master"); }, "primary"))));
+  const changePw = () => { const p1 = h("input", { type: "password", placeholder: "New password", autocomplete: "new-password" }), p2 = h("input", { type: "password", placeholder: "Repeat new password", autocomplete: "new-password" }), m = h("p", { class: "badtxt" });
+    sheet("Change password", h("div", {}, h("p", { class: "muted small" }, "At least 6 characters. Needs internet. Other devices stay signed in until their session ends."), p1, p2, m), [{ label: "Cancel", onclick: (cl) => cl() }, { label: "Save password", primary: true, onclick: async (cl) => {
+      m.textContent = ""; if (p1.value.length < 6) return void (m.textContent = "Use at least 6 characters."); if (p1.value !== p2.value) return void (m.textContent = "The two passwords are not the same.");
+      try { await Auth.setPassword(p1.value); cl(); toast("Password changed"); } catch (e) { m.textContent = e.message; } } }]); };
+  root.append(card("Password", h("p", { class: "muted" }, "Change the password of this account. If you forget it, use Forgot password on the sign-in screen."), h("div", { class: "bar" }, btn("Change password", changePw))));
   const st = Sync.status, box = h("div", {});
   const draw = async () => {
     const o = await Sync.counts(), failed = o.filter((x) => x.failed);
