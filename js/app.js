@@ -76,8 +76,9 @@ let redraw = () => {};
 function shell() {
   const main = h("main", { id: "main" }), dot = h("button", { class: "sync", title: "Sync status: open System Administration", onclick: () => go("more") });
   const items = [], nav = h("nav", {});
+  const phoneAdmin = () => dashOnly() && isMobile() && Auth.role() === "admin";   // the administrator can enroll users from a phone
   const allowed = (it) => (!ROUTE_MODULE[it[1]] || canView(ROUTE_MODULE[it[1]])) && !(it[2]?.[1] === "Users" && Auth.role() !== "admin")
-    && !(dashOnly() && (["master", "more"].includes(it[1]) || (it[1] === "plan" && isMobile()) || (it[1] === "smd" && it[2][1] !== "dash") || (it[1] === "scm" && it[2][1] !== "fuel")))   // dashboards only
+    && !(dashOnly() && !(phoneAdmin() && it[2]?.[1] === "Users") && (["master", "more"].includes(it[1]) || (it[1] === "plan" && isMobile()) || (it[1] === "smd" && it[2][1] !== "dash") || (it[1] === "scm" && it[2][1] !== "fuel")))   // dashboards only
     && !(entryOnly() && (["home", "plan"].includes(it[1]) || (it[1] === "smd" && !["entry", "crafts"].includes(it[2][1])) || (it[1] === "scm" && it[2][1] !== "fuel")));   // encoders on a phone: data entry only
   for (const [g, list0] of SIDE) { const list = list0.filter(allowed); if (!list.length) continue; nav.append(h("div", { class: "grp" }, g));
     for (const it of list) { const b = h("button", { class: "navitem", title: it[0], "data-r": it[1], onclick: () => { if (it[2]) localStorage.setItem("cpcdin_" + it[2][0], it[2][1].startsWith("!") ? (pv(it[2][0], "") === it[2][1].slice(1) || !pv(it[2][0], "") ? "Master data" : pv(it[2][0], "")) : it[2][1]);
@@ -98,7 +99,8 @@ function shell() {
   const draw = () => { main.replaceChildren(); let r = route();
     if (entryOnly() && ["home", "plan"].includes(r)) { const first = items.find(([, it]) => !["home", "plan"].includes(it[1])); if (first) { first[0].click(); return; } }
     if (dashOnly() && isMobile() && r === "plan") r = "home";
-    if (dashOnly() && r === "master") main.append(card("No Access", h("p", { class: "muted" }, "This role opens dashboards only.")));
+    if (dashOnly() && r === "master" && phoneAdmin()) { localStorage.setItem("cpcdin_mgroup", "Users"); ROUTES[r][1](main, go, signOut); }
+    else if (dashOnly() && r === "master") main.append(card("No Access", h("p", { class: "muted" }, "This role opens dashboards only.")));
     else if (ROUTE_MODULE[r] && !canView(ROUTE_MODULE[r])) main.append(card("No Access", h("p", { class: "muted" }, "The administrator has not given you access to this module.")));
     else ROUTES[r][1](main, go, signOut);
     let cur = null; for (const [b, it, g] of items) { const on = !cur && isOnItem(r, it); b.classList.toggle("on", on); if (on) cur = [it, g]; }

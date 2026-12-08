@@ -144,7 +144,7 @@ export function manpower(root) {
 export function master(root) {
   const usersTab = () => h("button", { class: pref("mgroup", "") === "Users" ? "on" : "", onclick: () => { setPref("mgroup", "Users"); root.replaceChildren(); master(root); } }, "Users");
   if (pref("mgroup", "") === "Users") {   // user enrollment sits beside the data groups
-    root.append(h("div", { class: "tabs" }, DEPTS_NOW().map(([k, l]) => h("button", { onclick: () => { setPref("mgroup", k); setPref("master", inGroup(k)[0]); root.replaceChildren(); master(root); } }, l)), usersTab()));
+    if (!dashOnly()) root.append(h("div", { class: "tabs" }, DEPTS_NOW().map(([k, l]) => h("button", { onclick: () => { setPref("mgroup", k); setPref("master", inGroup(k)[0]); root.replaceChildren(); master(root); } }, l)), usersTab()));
     return usersPage(root);
   }
   let g = pref("mgroup", "Master data"); if (!inGroup(g).length) g = "Master data";
