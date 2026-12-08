@@ -5,7 +5,7 @@ import * as Sync from "./sync.js";
 import * as V from "./views.js";
 import { h, card, btn, toast, confirmBox } from "./ui.js";
 import { VERSION } from "./config.js";
-import { ROUTE_MODULE, canView, dashOnly } from "./access.js";
+import { ROUTE_MODULE, canView, dashOnly, entryOnly, isMobile } from "./access.js";
 import { planning } from "./planning.js";
 
 const ROUTES = { home: ["Executive Dashboard", V.home], plan: ["Planning", planning], production: ["Material Movement", V.production], smd: ["Shipping", V.smd], equipment: ["Equipment", V.equipment], scm: ["Supply Chain", V.supply],
@@ -77,7 +77,8 @@ function shell() {
   const main = h("main", { id: "main" }), dot = h("button", { class: "sync", title: "Sync status: open System Administration", onclick: () => go("more") });
   const items = [], nav = h("nav", {});
   const allowed = (it) => (!ROUTE_MODULE[it[1]] || canView(ROUTE_MODULE[it[1]])) && !(it[2]?.[1] === "Users" && Auth.role() !== "admin")
-    && !(dashOnly() && (["master", "more"].includes(it[1]) || (it[1] === "smd" && it[2][1] !== "dash") || (it[1] === "scm" && it[2][1] !== "fuel")));   // top management: dashboards only
+    && !(dashOnly() && (["master", "more"].includes(it[1]) || (it[1] === "plan" && isMobile()) || (it[1] === "smd" && it[2][1] !== "dash") || (it[1] === "scm" && it[2][1] !== "fuel")))   // dashboards only
+    && !(entryOnly() && (["home", "plan"].includes(it[1]) || (it[1] === "smd" && !["entry", "crafts"].includes(it[2][1])) || (it[1] === "scm" && it[2][1] !== "fuel")));   // encoders on a phone: data entry only
   for (const [g, list0] of SIDE) { const list = list0.filter(allowed); if (!list.length) continue; nav.append(h("div", { class: "grp" }, g));
     for (const it of list) { const b = h("button", { class: "navitem", title: it[0], "data-r": it[1], onclick: () => { if (it[2]) localStorage.setItem("cpcdin_" + it[2][0], it[2][1].startsWith("!") ? (pv(it[2][0], "") === it[2][1].slice(1) || !pv(it[2][0], "") ? "Master data" : pv(it[2][0], "")) : it[2][1]);
       document.body.classList.remove("side-open"); go(it[1]); } }, icon(it[3]), h("span", {}, it[0])); items.push([b, it, g]); nav.append(b); } }
@@ -94,7 +95,9 @@ function shell() {
   const who = h("button", { class: "who", title: "Account and sync", onclick: () => go("more") }, h("span", { class: "av" }, ini), h("div", {}, h("b", {}, email.split("@")[0]), h("small", {}, roleL)));
   const crumb = h("div", { class: "crumb" }), title = h("h1", {});
   const head = h("header", { class: "top" }, h("button", { class: "hamb", title: "Menu", onclick: () => document.body.classList.toggle("side-open") }, icon("menu")), h("div", { class: "ttl" }, crumb, title), h("div", { class: "tools" }, yrs, thm, dot), who);
-  const draw = () => { main.replaceChildren(); const r = route();
+  const draw = () => { main.replaceChildren(); let r = route();
+    if (entryOnly() && ["home", "plan"].includes(r)) { const first = items.find(([, it]) => !["home", "plan"].includes(it[1])); if (first) { first[0].click(); return; } }
+    if (dashOnly() && isMobile() && r === "plan") r = "home";
     if (dashOnly() && r === "master") main.append(card("No Access", h("p", { class: "muted" }, "This role opens dashboards only.")));
     else if (ROUTE_MODULE[r] && !canView(ROUTE_MODULE[r])) main.append(card("No Access", h("p", { class: "muted" }, "The administrator has not given you access to this module.")));
     else ROUTES[r][1](main, go, signOut);
@@ -114,6 +117,7 @@ async function boot() {
   let role = Auth.role(); try { role = await Auth.membership(); } catch { /* offline: keep what the last sign-in found */ }
   if (!role) return noAccess();
   shell(); Sync.start();
+  if (!boot.mq && typeof matchMedia === "function") { boot.mq = matchMedia("(max-width: 759px)"); boot.mq.addEventListener("change", () => { if (Auth.session() && Auth.role()) shell(); }); }   // phone <-> desktop layout: rebuild the menu
 }
 if ("serviceWorker" in navigator) {
   const had = !!navigator.serviceWorker.controller; let reloaded = false;

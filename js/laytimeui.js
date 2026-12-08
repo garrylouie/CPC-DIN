@@ -5,7 +5,7 @@ import { h, card, btn, toast, sheet, confirmBox } from "./ui.js";
 import { canSeeRates } from "./incentive.js";
 import { bars, panel, legend, C, kpiCards, section, yearNow, onYear } from "./prodcharts.js";
 import { shipAlloc } from "./tf.js";
-import { dashOnly } from "./access.js";
+import { isTop } from "./access.js";
 import { compute, cargo, frame, coverage, ongoing, completed, missing, vesselOf, dt, dshort, dhm, hhmm, n0, n2, n4, ms, iso, DAY, HR, catName, MON } from "./laytime.js";
 
 const isOM = () => ["admin", "om"].includes(Auth.role());
@@ -148,7 +148,7 @@ function summaryReport(K, money) {
 export function shippingDash(root) {
   const box = h("div", {});
   const draw = () => {
-    const Y = yearNow(), money = canSeeRates() || dashOnly(), yr = (k) => { const t = [k.cc, k.cl, k.lcS, k.arr, ms(k.nm.eta)].find((x) => isFinite(x)); return isFinite(t) ? String(new Date(t).getFullYear()) : ""; };
+    const Y = yearNow(), money = canSeeRates() || isTop(), yr = (k) => { const t = [k.cc, k.cl, k.lcS, k.arr, ms(k.nm.eta)].find((x) => isFinite(x)); return isFinite(t) ? String(new Date(t).getFullYear()) : ""; };
     const K = completed().map(kpi).filter((k) => yr(k) === Y).sort((a, b) => (a.cl || a.arr) - (b.cl || b.arr)), open = ongoing().map((nm) => ({ nm, g: cargo(nm.id) }));
     const M = MON.map((label, i) => ({ label, p: `${Y}-${String(i + 1).padStart(2, "0")}`, wmt: 0, n: new Set() })), by = Object.fromEntries(M.map((m) => [m.p, m]));
     for (const a of shipAlloc()) { const m = by[a.p]; if (m) { m.wmt += a.wmt; m.n.add(a.n); } }

@@ -1,5 +1,5 @@
 // Screens. Phase 1: Mine Production data entry (trip tickets, booklets, monthly production) and the master data they depend on.
-import { dashOnly } from "./access.js";
+import { dashOnly, entryOnly } from "./access.js";
 import { supplyPage } from "./fuel.js";
 import { SCHEMA } from "./schema.js";
 import * as DB from "./db.js";
@@ -68,7 +68,7 @@ function bookletSheet() { const c = sheet("Ticket booklets", listView("ticket_bo
 /** Material Movement: trip tickets, their summary and the monthly production */
 export function production(root) {
   const mods = only([["dash", "Dashboard"], ["entry", "Trip tickets"], ["monthly", "Monthly production"], ["reports", "Output"]]), tabs = h("div", { class: "tabs" }), body = h("div", {});
-  const draw = () => { const m = mods.some((x) => x[0] === pref("mm_mod", "dash")) ? pref("mm_mod", "dash") : "dash", pane = h("div", {});
+  const draw = () => { const m = mods.some((x) => x[0] === pref("mm_mod", "dash")) ? pref("mm_mod", "dash") : mods[0][0], pane = h("div", {});
     tabs.replaceChildren(...mods.map(([k, l]) => h("button", { class: k === m ? "on" : "", onclick: () => { setPref("mm_mod", k); draw(); } }, l)));
     body.replaceChildren(pane); ({ dash: productionDash, entry: ticketEntry, monthly: monthlyProduction, reports: (p) => reportsPage(p, "production") }[m] || productionDash)(pane); };
   root.append(tabs, body); draw();
@@ -130,10 +130,11 @@ function deptPage(root, key, title, mods, note) {
 export const equipment = (root) => equipmentPage(root);
 export const supply = (root) => supplyPage(root);
 /** top management sees the Dashboard tab only */
-const only = (mods) => (dashOnly() ? mods.filter((x) => x[0] === "dash") : mods);
+/** dashboards-only screens keep the Dashboard tab; data-entry-only screens (encoders on a phone) drop the Dashboard and Output tabs */
+const only = (mods) => (dashOnly() ? mods.filter((x) => x[0] === "dash") : entryOnly() ? mods.filter((x) => !["dash", "reports", "laytime", "done"].includes(x[0])) : mods);
 export function manpower(root) {
   const mods = only([["dash", "Dashboard"], ["shift", "Daily shift scheme"], ["safety", "Safety report"], ["reports", "Output"]]), tabs = h("div", { class: "tabs" }), body = h("div", {});
-  const draw = () => { const m = mods.some((x) => x[0] === pref("mp_mod2", "dash")) ? pref("mp_mod2", "dash") : "dash", pane = h("div", {});
+  const draw = () => { const m = mods.some((x) => x[0] === pref("mp_mod2", "dash")) ? pref("mp_mod2", "dash") : mods[0][0], pane = h("div", {});
     tabs.replaceChildren(...mods.map(([k, l]) => h("button", { class: k === m ? "on" : "", onclick: () => { setPref("mp_mod2", k); draw(); } }, l))); body.replaceChildren(pane);
     if (m === "dash") manpowerDash(pane); else if (m === "reports") reportsPage(pane, "manpower");
     else if (m === "safety") pane.append(card(SC("safety_monthly").title, h("p", { class: "muted small" }, "One row per month, entered by the Safety department. LTIFR = LTI × 1,000,000 ÷ man-hours. Feeds the Executive Dashboard."), listView("safety_monthly", { next: true })));
@@ -292,7 +293,7 @@ function smdEntry(root, changed) {
 export function smd(root) {
   const mods = only([["dash", "Dashboard"], ["entry", "Daily entry"], ["laytime", "Daily laytime"], ["done", "Completed"], ["crafts", "Sea crafts"], ["reports", "Output"]]), tabs = h("div", { class: "tabs" }), body = h("div", {});
   const draw = () => {
-    const m = mods.some((x) => x[0] === pref("smd_mod", "entry")) ? pref("smd_mod", "entry") : mods[0][0], pane = h("div", {}); if (dashOnly()) setPref("smd_mod", "dash");
+    const m = mods.some((x) => x[0] === pref("smd_mod", "entry")) ? pref("smd_mod", "entry") : mods[0][0], pane = h("div", {}); if (m !== pref("smd_mod", "entry")) setPref("smd_mod", m);
     tabs.replaceChildren(...mods.map(([k, l]) => h("button", { class: k === m ? "on" : "", onclick: () => { setPref("smd_mod", k); draw(); } }, l)));
     body.replaceChildren(pane); ({ dash: shippingDash, entry: smdEntry, laytime: dailyLaytime, done: completedList, crafts: craftsView, reports: (p) => reportsPage(p, "shipping") }[m] || smdEntry)(pane, draw);
   };

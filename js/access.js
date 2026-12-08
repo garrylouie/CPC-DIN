@@ -17,7 +17,15 @@ export const ROUTE_MODULE = { production: "production", equipment: "equipment", 
 const AK = "cpcdin_access";
 /** top management: dashboards only, never data entry (the server caps these roles at View too, migration 038) */
 export const TOP = ["gm", "president"];
-export const dashOnly = () => TOP.includes(localStorage.getItem("cpcdin_role"));
+const myRole = () => localStorage.getItem("cpcdin_role");
+export const isTop = () => TOP.includes(myRole());
+/** a phone-sized screen (the sidebar becomes a drawer below 760 px) */
+export const isMobile = () => typeof matchMedia === "function" && matchMedia("(max-width: 759px)").matches;
+/** what the screens offer: "dash" = dashboards only (the President everywhere; everyone but encoders on a phone),
+ *  "entry" = data entry only (encoders on a phone), "full" = everything the module access allows (the General Manager sees all of it, view only) */
+export const mode = () => (myRole() === "president" || (isMobile() && myRole() !== "encoder") ? "dash" : isMobile() ? "entry" : "full");
+export const dashOnly = () => mode() === "dash";
+export const entryOnly = () => mode() === "entry";
 export const defaults = (role) => Object.fromEntries(MODULES.map(([m]) => [m, !role ? "none" : role === "viewer" || TOP.includes(role) ? "view" : "edit"]));
 export function current() {
   const role = localStorage.getItem("cpcdin_role");

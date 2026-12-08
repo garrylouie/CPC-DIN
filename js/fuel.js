@@ -1,4 +1,4 @@
-import { dashOnly } from "./access.js";
+import { dashOnly, entryOnly } from "./access.js";
 // Supply Chain page: Fuel (summary with FIFO cost, transactions) and Warehouse (being set up).
 import * as DB from "./db.js";
 import { h, card, btn } from "./ui.js";
@@ -191,14 +191,14 @@ function txns(root) {
 }
 
 export function supplyPage(root) {
-  const top = dashOnly(), MODS = top ? [["fuel", "Fuel"]] : [["fuel", "Fuel"], ["wh", "Warehouse"]], SUB = top ? [["dash", "Dashboard"]] : [["dash", "Dashboard"], ["sum", "Summary"], ["txn", "Transactions"], ["rep", "Output"]];
+  const top = dashOnly(), MODS = top || entryOnly() ? [["fuel", "Fuel"]] : [["fuel", "Fuel"], ["wh", "Warehouse"]], SUB = top ? [["dash", "Dashboard"]] : entryOnly() ? [["txn", "Transactions"]] : [["dash", "Dashboard"], ["sum", "Summary"], ["txn", "Transactions"], ["rep", "Output"]];
   const tabs = h("div", { class: "tabs" }), body = h("div", {});
   const draw = () => {
     const m = MODS.some((x) => x[0] === pref("scm_mod", "fuel")) ? pref("scm_mod", "fuel") : "fuel";
     tabs.replaceChildren(...MODS.map(([k, l]) => h("button", { class: k === m ? "on" : "", onclick: () => { setPref("scm_mod", k); draw(); } }, l)));
     const pane = h("div", {}); body.replaceChildren(pane);
     if (m === "wh") return pane.append(card("Warehouse", h("p", { class: "muted" }, "Warehouse is being set up: items, stock on hand, receipts and issues will be recorded here.")));
-    const s = SUB.some((x) => x[0] === pref("fuel_sub", "dash")) ? pref("fuel_sub", "dash") : "dash";
+    const s = SUB.some((x) => x[0] === pref("fuel_sub", "dash")) ? pref("fuel_sub", "dash") : SUB[0][0];
     const st = h("div", { class: "tabs sub" }, SUB.map(([k, l]) => h("button", { class: k === s ? "on" : "", onclick: () => { setPref("fuel_sub", k); draw(); } }, l)));
     const inner = h("div", {}); pane.append(st, inner);
     if (s === "dash") { dashboard(inner); if (top) summary(inner); } else if (s === "sum") summary(inner); else if (s === "rep") reportsPage(inner, "supply"); else txns(inner);

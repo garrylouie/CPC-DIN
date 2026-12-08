@@ -1,4 +1,4 @@
-import { dashOnly } from "./access.js";
+import { dashOnly, entryOnly } from "./access.js";
 // Equipment page: Dashboard (availability and utilization KPIs) and EUR (equipment utilization report, with the gaps still to record).
 import * as DB from "./db.js";
 import { h, card, btn } from "./ui.js";
@@ -200,9 +200,9 @@ function dashboard(root) {
 }
 
 export function equipmentPage(root) {
-  const MODS = dashOnly() ? [["dash", "Dashboard"]] : [["dash", "Dashboard"], ["eur", "EUR"], ["reports", "Output"]];
+  const MODS = dashOnly() ? [["dash", "Dashboard"]] : entryOnly() ? [["eur", "EUR"]] : [["dash", "Dashboard"], ["eur", "EUR"], ["reports", "Output"]];
   const tabs = h("div", { class: "tabs" }), body = h("div", {});
-  const draw = () => { const m = MODS.some((x) => x[0] === pref("eq_mod2", "dash")) ? pref("eq_mod2", "dash") : "dash";
+  const draw = () => { const m = MODS.some((x) => x[0] === pref("eq_mod2", "dash")) ? pref("eq_mod2", "dash") : MODS[0][0];
     tabs.replaceChildren(...MODS.map(([k, l]) => h("button", { class: k === m ? "on" : "", onclick: () => { setPref("eq_mod2", k); draw(); } }, l)));
     const pane = h("div", {}); body.replaceChildren(pane);
     if (m === "dash") dashboard(pane); else if (m === "reports") reportsPage(pane, "equipment"); else eurTab(pane); };
