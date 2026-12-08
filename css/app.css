@@ -314,3 +314,9 @@ tbody tr:hover { background:var(--hover); } th.over, tr.dragrow.over td { backgr
 .planmap-box{border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:6px;max-width:1040px}.planmap{width:100%;height:auto;display:block;font-family:inherit}
 .plan-grid input[type=text],.plan-grid select{padding:4px 6px;font-size:12px;max-width:100%}.plan-grid .btn,.plan-grid button{padding:2px 8px}
 .plan-grid select{max-width:170px}
+
+/* v0.2.75: the sidebar stays within the window and its menu scrolls */
+.frame { grid-template-rows:minmax(0, 1fr); }
+.side { min-height:0; height:100vh; height:100dvh; }
+.side nav { min-height:0; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.18) transparent; }
+.side nav::-webkit-scrollbar { width:6px; } .side nav::-webkit-scrollbar-thumb { background:rgba(255,255,255,.18); border-radius:3px; }

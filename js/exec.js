@@ -42,7 +42,7 @@ export function filters() {
 /* ---------- data, per month ---------- */
 function model(Y) {
   const ys = [String(+Y - 1), String(Y)], M = {};
-  const mo = (p) => (M[p] ||= { ore: 0, waste: 0, own: 0, lim: 0, mar: 0, sap: 0, un: 0, prodRows: 0, direct: 0, ship: 0, shipN: 0, shipG: {}, dl: 0, mine: 0, marine: 0, bal: null, mh: 0, lti: 0, mtc: 0, fac: 0, nm: 0, pd: 0, safety: false, plan: {} });
+  const mo = (p) => (M[p] ||= { ore: 0, waste: 0, own: 0, lim: 0, mar: 0, sap: 0, un: 0, prodRows: 0, direct: 0, ship: 0, shipN: 0, shipG: {}, dl: 0, brw: 0, mine: 0, marine: 0, oth: 0, bal: null, mh: 0, lti: 0, mtc: 0, fac: 0, nm: 0, pd: 0, safety: false, plan: {} });
   for (const r of prodRows()) { const p = String(r.period || "").slice(0, 7); if (!ys.includes(p.slice(0, 4))) continue;
     const x = mo(p), lim = num(r.limonite_wmt), sap = num(r.saprolite_wmt), mar = num(r.transition_wmt) + num(r.lowgrade_wmt), split = lim + sap + mar, ore = num(r.ore_wmt) || split;
     x.ore += ore; x.lim += lim; x.sap += sap; x.mar += mar; x.un += Math.max(0, ore - split); x.waste += num(r.waste_wmt) + num(r.topsoil_wmt); if (inHouse(r)) x.own += ore + num(r.waste_wmt) + num(r.topsoil_wmt); x.direct += directOf(r); x.prodRows++; }
@@ -59,7 +59,7 @@ function model(Y) {
     if (FIN.has(r.txn_type)) bal += q; else if (FOUT.has(r.txn_type)) bal -= q;
     if (r.txn_type === "Issuance" || r.txn_type === "External issuance") daily[r.txn_date] = (daily[r.txn_date] || 0) + q;
     if (!ys.includes(p.slice(0, 4))) continue; const x = mo(p);
-    if (r.txn_type === "Delivery") x.dl += q;
+    if (r.txn_type === "Delivery") x.dl += q; if (r.txn_type === "Borrowed") x.brw += q; if (r.txn_type === "External issuance" || r.txn_type === "Returned (payment)") x.oth += q;
     if (r.txn_type === "Issuance") { if (r.craft_id) x.marine += q; else x.mine += q; }
     x.bal = bal; }
   for (const r of DB.live("safety_monthly")) { const p = String(r.period || "").slice(0, 7); if (!ys.includes(p.slice(0, 4))) continue;
@@ -200,8 +200,9 @@ export function executive(root, go) {
         xcard({ label: "Days of Cover", value: n1(cover), unit: "days", sub: `Last 30 days avg ${n0(i30 / 30)} L/day`, chip: isFinite(cover) ? chip(cover < 15 ? "Low" : "OK", cover < 15 ? "red" : "green") : "", tone: cover < 15 ? "bad" : "" }),
         xcard({ label: "Mine Fuel Rate", value: n2(rate), unit: "L/WMT", sub: `YTD ${n2(rateY)} · in-house fuel ÷ in-house WMT · excludes marine and contractors`, chip: isFinite(rate) && isFinite(rateY) ? chip(`${rate >= rateY ? "+" : "−"}${Math.abs(Math.round(((rate - rateY) / rateY) * 100))}% vs avg`, rate > rateY * 1.15 ? "amber" : "green") : "" })),
       h("div", { class: "cgrid" },
-        panelT(`Delivered vs Issued by Month, ${F.Y}`, "Litres · issued split into mine and marine (sea crafts)", "", bars(X, [{ name: "Delivered", color: C[0], get: (m) => D.M(m.p).dl }, { name: "Mine", color: C[1], get: (m) => D.M(m.p).mine }, { name: "Marine", color: C[2], get: (m) => D.M(m.p).marine }], "L", n0, null, opt),
-          legend([[C[0], "Delivered"], [C[1], "Issued: Mine"], [C[2], "Issued: Marine"]])),
+        panelT(`Fuel In vs Out by Month, ${F.Y}`, "Litres · left column In (delivered, borrowed), right column Out (mine, marine, others)", "", bars(X, [{ name: "Delivered", stack: "In", color: C[0], get: (m) => D.M(m.p).dl }, { name: "Borrowed", stack: "In", color: C[3], get: (m) => D.M(m.p).brw },
+            { name: "Mine", stack: "Out", color: C[1], get: (m) => D.M(m.p).mine }, { name: "Marine", stack: "Out", color: C[2], get: (m) => D.M(m.p).marine }, { name: "Others", stack: "Out", color: C[4], get: (m) => D.M(m.p).oth }], "L", n0, null, { ...opt, colLabels: true }),
+          legend([[C[0], "In: Delivered"], [C[3], "In: Borrowed"], [C[1], "Out: Mine"], [C[2], "Out: Marine"], [C[4], "Out: Others (external issuance, returned)"]])),
         panelT(`Closing Balance by Month, ${F.Y}`, "Litres at month end", "", lines(X, [{ name: "Balance", color: C[3], get: (m) => (m.p <= now.slice(0, 7) ? D.M(m.p).bal ?? NaN : NaN) }], "L", n0, opt))));
 
     const s4 = xsec(4, "Safety", `${F.label} · reported monthly by the Safety department (MGB/DOLE basis)`, "Safety Report", canView("manpower") ? gp("manpower", { cpcdin_mp_mod2: "safety" }) : null,

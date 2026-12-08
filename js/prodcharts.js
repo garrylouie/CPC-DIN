@@ -44,17 +44,24 @@ export const legend = (items) => h("div", { class: "clegend" }, items.map(([c, l
 export function bars(M, series, unit, fmt = n0, ref = null, opts = {}) {
   const any = opts.isPicked && M.some((m, i) => opts.isPicked(m, i));
   const W = 640, H = 240, L = 48, B = 26, T = 10, R = 8, pw = W - L - R, ph = H - T - B;
-  const max = nice(Math.max(1, ...M.flatMap((m) => series.map((s) => s.get(m))).filter(isFinite)) / 4) * 4, y = (v) => T + ph - (v / max) * ph;
-  const gw = pw / Math.max(1, M.length), bw = Math.min(28, (gw - 10) / series.length - 2);
+  // series with a `stack` key are stacked: one column per stack per month (e.g. In and Out), segments in series order from the base up
+  const stacked = series.some((s) => s.stack), keys = stacked ? [...new Set(series.map((s) => s.stack || s.name))] : series.map((s, j) => j), inK = (s, j) => (stacked ? s.stack || s.name : j);
+  const val = (s, m) => { const v = s.get(m); return isFinite(v) && v > 0 ? v : 0; }, colSum = (m, k) => series.reduce((a, s, j) => a + (inK(s, j) === k ? val(s, m) : 0), 0);
+  const max = nice(Math.max(1, ...M.flatMap((m) => (stacked ? keys.map((k) => colSum(m, k)) : series.map((s) => s.get(m)))).filter(isFinite)) / 4) * 4, y = (v) => T + ph - (v / max) * ph;
+  const gw = pw / Math.max(1, M.length), bw = Math.min(stacked ? 34 : 28, (gw - 10) / keys.length - 2);
   const box = h("div", { class: "cbox" }), tt = tip(box), svg = S("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart" });
   for (let i = 0; i <= 4; i++) { const v = (max / 4) * i; svg.append(S("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: GRID }), S("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", fill: INK2, "font-size": 11 }, short(v))); }
   M.forEach((m, i) => {
-    const x0 = L + gw * i + (gw - (bw + 2) * series.length + 2) / 2;
-    series.forEach((s, j) => { const v = s.get(m), x = x0 + j * (bw + 2), top = y(v), hh = Math.max(0, T + ph - top);
+    const x0 = L + gw * i + (gw - (bw + 2) * keys.length + 2) / 2, dim = any && !opts.isPicked(m, i);
+    if (stacked) keys.forEach((k, c) => { const x = x0 + c * (bw + 2), parts = series.filter((s, j) => inK(s, j) === k && val(s, m) > 0); let base = 0;
+      parts.forEach((s, n) => { const v = val(s, m), yb = y(base), yt = y(base + v), last = n === parts.length - 1, r = last ? Math.min(4, yb - yt) : 0;
+        svg.append(S("path", { d: last ? `M${x},${yb}V${yt + r}q0,-${r} ${r},-${r}h${bw - 2 * r}q${r},0 ${r},${r}V${yb}Z` : `M${x},${yb}V${yt}h${bw}V${yb}Z`, fill: s.color, stroke: "var(--bg2)", "stroke-width": n ? 1 : 0, class: "bar" + (dim ? " dim" : "") })); base += v; });
+      if (opts.colLabels && keys.length > 1 && bw >= 14) svg.append(S("text", { x: x + bw / 2, y: Math.max(T + 9, y(base) - 4), "text-anchor": "middle", fill: INK2, "font-size": 9.5 }, String(k).slice(0, 3))); });
+    else series.forEach((s, j) => { const v = s.get(m), x = x0 + j * (bw + 2), top = y(v), hh = Math.max(0, T + ph - top);
       if (hh > 0) svg.append(S("path", { d: `M${x},${T + ph}V${top + Math.min(4, hh)}q0,-4 4,-4h${bw - 8}q4,0 4,4V${T + ph}Z`, fill: s.color, class: "bar" + (any && !opts.isPicked(m, i) ? " dim" : "") })); });
     svg.append(S("text", { x: L + gw * i + gw / 2, y: H - 8, "text-anchor": "middle", fill: INK2, "font-size": 11 }, m.label));
     const hit = S("rect", { x: L + gw * i, y: T, width: gw, height: ph, fill: "transparent", class: opts.onPick ? "hit" : null });
-    hit.addEventListener("mousemove", (e) => tt.show(e, `<b>${m.label}</b>` + series.map((s) => `<div><i style="background:${s.color}"></i>${s.name}: ${fmt(s.get(m))} ${unit}</div>`).join("") + (opts.onPick ? `<div class="small" style="opacity:.7">Click to ${opts.isPicked?.(m, i) ? "clear" : "filter"}</div>` : "")));
+    hit.addEventListener("mousemove", (e) => tt.show(e, `<b>${m.label}</b>` + (stacked ? keys.map((k) => `<div><b>${k}: ${fmt(colSum(m, k))} ${unit}</b></div>` + series.filter((s, j) => inK(s, j) === k).map((s) => `<div style="padding-left:8px"><i style="background:${s.color}"></i>${s.name}: ${fmt(val(s, m))} ${unit}</div>`).join("")).join("") : series.map((s) => `<div><i style="background:${s.color}"></i>${s.name}: ${fmt(s.get(m))} ${unit}</div>`).join("")) + (opts.onPick ? `<div class="small" style="opacity:.7">Click to ${opts.isPicked?.(m, i) ? "clear" : "filter"}</div>` : "")));
     if (opts.onPick) hit.addEventListener("click", () => { tt.hide(); opts.onPick(m, i); });
     hit.addEventListener("mouseleave", tt.hide); svg.append(hit);
   });
