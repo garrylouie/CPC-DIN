@@ -3,7 +3,9 @@ import * as DB from "./db.js";
 import * as Auth from "./auth.js";
 import { h, card, btn, toast, sheet, confirmBox } from "./ui.js";
 import { canSeeRates } from "./incentive.js";
-import { bars, panel, legend, C, kpiCards, section } from "./prodcharts.js";
+import { bars, panel, legend, C, kpiCards, section, yearNow, onYear } from "./prodcharts.js";
+import { shipAlloc } from "./tf.js";
+import { dashOnly } from "./access.js";
 import { compute, cargo, frame, coverage, ongoing, completed, missing, vesselOf, dt, dshort, dhm, hhmm, n0, n2, n4, ms, iso, DAY, HR, catName, MON } from "./laytime.js";
 
 const isOM = () => ["admin", "om"].includes(Auth.role());
@@ -142,6 +144,38 @@ function summaryReport(K, money) {
 }
 
 /** Completed shipments: one table per vessel, each with its final laytime report */
+/** Shipping dashboard: the year's shipments in charts and a summary table. Despatch and demurrage show for the roles that see rates and for top management. */
+export function shippingDash(root) {
+  const box = h("div", {});
+  const draw = () => {
+    const Y = yearNow(), money = canSeeRates() || dashOnly(), yr = (k) => { const t = [k.cc, k.cl, k.lcS, k.arr, ms(k.nm.eta)].find((x) => isFinite(x)); return isFinite(t) ? String(new Date(t).getFullYear()) : ""; };
+    const K = completed().map(kpi).filter((k) => yr(k) === Y).sort((a, b) => (a.cl || a.arr) - (b.cl || b.arr)), open = ongoing().map((nm) => ({ nm, g: cargo(nm.id) }));
+    const M = MON.map((label, i) => ({ label, p: `${Y}-${String(i + 1).padStart(2, "0")}`, wmt: 0, n: new Set() })), by = Object.fromEntries(M.map((m) => [m.p, m]));
+    for (const a of shipAlloc()) { const m = by[a.p]; if (m) { m.wmt += a.wmt; m.n.add(a.n); } }
+    const X = M.filter((m) => m.wmt > 0), sm = (f) => K.reduce((p, k) => p + (isFinite(f(k)) ? f(k) : 0), 0), av = (f) => { const v = K.map(f).filter((x) => isFinite(x)); return v.length ? v.reduce((p, q) => p + q, 0) / v.length : NaN; };
+    const qty = sm((k) => k.c.qty), days = sm((k) => k.dur), saved = sm((k) => k.c.saved), lost = sm((k) => k.c.lost), desp = sm((k) => k.c.despatch), dem = sm((k) => k.c.demurrage);
+    if (!K.length && !open.length && !X.length) return box.replaceChildren(h("p", { class: "muted" }, `No shipments recorded for ${Y}.`));
+    box.replaceChildren(h("div", { class: "dash" },
+      section("Shipping", `${Y} · ${K.length} completed shipment(s), ${open.length} ongoing`, null,
+        kpiCards([{ label: "Shipments Completed", value: String(K.length), sub: open.length ? `${open.length} ongoing` : "none ongoing" },
+          { label: "Ore Shipped", value: n0(qty), unit: "WMT", sub: K.length ? `avg ${n0(qty / K.length)} per shipment` : "" },
+          { label: "Loading Rate", value: days ? n0(qty / days) : "–", unit: "WMT/day", sub: isFinite(av((k) => k.dur)) ? `avg ${n2(av((k) => k.dur))} days per shipment` : "" },
+          { label: "Laytime Used", value: n2(sm((k) => k.c.used)), unit: "days", sub: `allowed ${n2(sm((k) => k.c.allowed))} days` },
+          { label: "Time Saved", value: n2(saved), unit: "days", sub: lost ? `time lost ${n2(lost)} days` : "no time lost", tone: lost > saved ? "bad" : "good" },
+          money ? { label: "Despatch Earned", value: n0(desp), unit: "USD", sub: K.length ? `avg ${n0(desp / K.length)} per shipment` : "", tone: "good" } : null,
+          money ? { label: "Demurrage Paid", value: n0(dem), unit: "USD", sub: dem ? `${K.filter((k) => k.c.demurrage).length} shipment(s)` : "none", tone: dem ? "bad" : "" } : null]),
+        X.length ? h("div", { class: "cgrid" }, panel("Ore Shipped by Month", "WMT by loading month (draft survey dates)", bars(X, [{ name: "Ore shipped", color: C[0], get: (m) => m.wmt }], "WMT")),
+          panel("Shipments Loading by Month", "Number of vessels loading in the month", bars(X, [{ name: "Shipments", color: C[1], get: (m) => m.n.size }], "shipments"))) : "",
+        K.length ? kpiCharts(K, money) : ""),
+      K.length ? section("Shipment Timeline", "Actual dates, arrival to sailing", null, h("div", { class: "cpanel" }, gantt(K))) : "",
+      K.length ? section("Summary by Shipment", "Completed shipments", null, h("div", { class: "tbl" }, kpiTable(K, money))) : "",
+      open.length ? section("Ongoing Shipments", null, null, h("div", { class: "tbl" }, tbl(["Shipment", "Vessel", "Status", "ETA", ">Planned (WMT)", ">Loaded to date (WMT)", ">Loaded %"],
+        open.map(({ nm, g }) => { const plan = +nm.stowage_plan_wmt || +nm.bl_qty_wmt || 0; return [nm.shipment_no, vesselOf(nm), nm.state || "", nm.eta ? dshort(nm.eta) : "", plan ? n0(plan) : "—", g.toDate ? n0(g.toDate) : "—", plan && g.toDate ? `${Math.round((g.toDate / plan) * 100)}%` : "—"]; }), null, "small"))) : ""));
+  };
+  root.append(box); draw(); onYear(root, draw);
+  DB.subscribe((t) => { if (root.isConnected && ["nomination", "sof_event", "draft_survey_report"].includes(t)) draw(); });
+}
+
 export function completedList(root) {
   const box = h("div", {}), money = canSeeRates();
   const draw = () => {

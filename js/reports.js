@@ -153,7 +153,7 @@ const EXPORTS = { production: ["trip_ticket", "mpd_production", "ticket_booklet"
 
 /** the Reports page of a module */
 export function reportsPage(root, module) {
-  if (!canView(module)) return root.append(card("Reports", h("p", { class: "muted" }, "You have no access to this module.")));
+  if (!canView(module)) return root.append(card("Output", h("p", { class: "muted" }, "You have no access to this module.")));
   const Y = yearNow(), now = today(), thisM = now.slice(0, 7);
   const from = h("input", { type: "date", value: localStorage.getItem("cpcdin_rep_from") || `${Y}-01-01` }), to = h("input", { type: "date", value: localStorage.getItem("cpcdin_rep_to") || (String(Y) === now.slice(0, 4) ? now : `${Y}-12-31`) });
   const keep = () => { localStorage.setItem("cpcdin_rep_from", from.value); localStorage.setItem("cpcdin_rep_to", to.value); }; from.onchange = to.onchange = keep;
@@ -172,7 +172,7 @@ export function reportsPage(root, module) {
     h("div", { class: "rep-btns" }, h("button", { class: "btn", "data-pdf": def.title, onclick: go(def, "pdf") }, "PDF"), h("button", { class: "btn", "data-xlsx": def.title, onclick: go(def, "xlsx") }, "Excel")));
   const exp = (EXPORTS[module] || []).filter((t) => DB.live(t) !== undefined).map((t) => ({ title: SC(t).title, desc: "As entered: every column of the list, display values.", run: (a, b) => tableReport(t, a, b) }));
   const defs = REPORTS[module] || [];
-  root.append(card("Reports",
+  root.append(card("Output",
     h("div", { class: "bar" }, h("label", { class: "row" }, "From ", from), h("label", { class: "row" }, "To ", to),
       btn("This month", () => set(`${thisM}-01`, now)), btn("Last month", () => set(`${prevM}-01`, last(prevM))), btn(`Year ${Y}`, () => set(`${Y}-01-01`, `${Y}-12-31`))),
     defs.length ? h("div", { class: "rep-list" }, defs.map(row)) : h("p", { class: "muted" }, "Summary reports for this module will be added as its entry screens are built. The entry tables export below.")),

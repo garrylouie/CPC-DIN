@@ -15,12 +15,15 @@ export const moduleOf = (t) => T2M[t] || "master";
 /** sidebar routes → module */
 export const ROUTE_MODULE = { production: "production", equipment: "equipment", smd: "shipping", scm: "supply", manpower: "manpower", plan: "planning" };
 const AK = "cpcdin_access";
-export const defaults = (role) => Object.fromEntries(MODULES.map(([m]) => [m, !role ? "none" : role === "viewer" ? "view" : "edit"]));
+/** top management: dashboards only, never data entry (the server caps these roles at View too, migration 038) */
+export const TOP = ["gm", "president"];
+export const dashOnly = () => TOP.includes(localStorage.getItem("cpcdin_role"));
+export const defaults = (role) => Object.fromEntries(MODULES.map(([m]) => [m, !role ? "none" : role === "viewer" || TOP.includes(role) ? "view" : "edit"]));
 export function current() {
   const role = localStorage.getItem("cpcdin_role");
   if (role === "admin") return defaults("admin");
   let a = null; try { a = JSON.parse(localStorage.getItem(AK) || "null"); } catch {}
-  return { ...defaults(role), ...(a || {}) };
+  const out = { ...defaults(role), ...(a || {}) }; if (TOP.includes(role)) for (const m in out) if (out[m] === "edit") out[m] = "view"; return out;
 }
 export const keep = (a) => (a ? localStorage.setItem(AK, JSON.stringify(a)) : localStorage.removeItem(AK));
 export const level = (m) => current()[m] || "none";

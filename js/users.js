@@ -7,6 +7,8 @@ import { MODULES, LEVELS, defaults } from "./access.js";
 
 export const ROLES = [
   ["admin", "Administrator", "Everything, plus user enrollment, Master data structure and unlocking row order"],
+  ["president", "President", "Top management: dashboards only (Executive Dashboard, module dashboards) and Planning with program budgets, all view only"],
+  ["gm", "General Manager", "Top management: dashboards only (Executive Dashboard, module dashboards) and Planning with program budgets, all view only"],
   ["om", "Operations Manager", "All modules; approves late trip tickets and laytime completion; sees incentive rates"],
   ["rmm", "Resident Mine Manager", "All modules; sees incentive rates"],
   ["hra_head", "HRA Head", "All modules; sees incentive rates"],

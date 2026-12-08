@@ -1,4 +1,5 @@
 // Screens. Phase 1: Mine Production data entry (trip tickets, booklets, monthly production) and the master data they depend on.
+import { dashOnly } from "./access.js";
 import { supplyPage } from "./fuel.js";
 import { SCHEMA } from "./schema.js";
 import * as DB from "./db.js";
@@ -23,7 +24,8 @@ import { reportsPage } from "./reports.js";
 import { productionCharts, monthly, kpiCards, bars, panelT, seg, C, yearNow, onYear, monthLabel } from "./prodcharts.js";
 import { fifo } from "./fuel.js";
 import { equipmentPage } from "./eur.js";
-import { dailyLaytime, completedList, completeDialog } from "./laytimeui.js";
+import { dailyLaytime, completedList, completeDialog, shippingDash } from "./laytimeui.js";
+import { manpowerDash } from "./mpdash.js";
 
 const pref = (k, d) => localStorage.getItem("cpcdin_" + k) || d, setPref = (k, v) => localStorage.setItem("cpcdin_" + k, v);
 
@@ -65,7 +67,7 @@ function bookletSheet() { const c = sheet("Ticket booklets", listView("ticket_bo
 
 /** Material Movement: trip tickets, their summary and the monthly production */
 export function production(root) {
-  const mods = [["dash", "Dashboard"], ["entry", "Trip tickets"], ["monthly", "Monthly production"], ["reports", "Reports"]], tabs = h("div", { class: "tabs" }), body = h("div", {});
+  const mods = only([["dash", "Dashboard"], ["entry", "Trip tickets"], ["monthly", "Monthly production"], ["reports", "Output"]]), tabs = h("div", { class: "tabs" }), body = h("div", {});
   const draw = () => { const m = mods.some((x) => x[0] === pref("mm_mod", "dash")) ? pref("mm_mod", "dash") : "dash", pane = h("div", {});
     tabs.replaceChildren(...mods.map(([k, l]) => h("button", { class: k === m ? "on" : "", onclick: () => { setPref("mm_mod", k); draw(); } }, l)));
     body.replaceChildren(pane); ({ dash: productionDash, entry: ticketEntry, monthly: monthlyProduction, reports: (p) => reportsPage(p, "production") }[m] || productionDash)(pane); };
@@ -127,11 +129,13 @@ function deptPage(root, key, title, mods, note) {
 }
 export const equipment = (root) => equipmentPage(root);
 export const supply = (root) => supplyPage(root);
+/** top management sees the Dashboard tab only */
+const only = (mods) => (dashOnly() ? mods.filter((x) => x[0] === "dash") : mods);
 export function manpower(root) {
-  const mods = [["shift", "Daily shift scheme"], ["safety", "Safety report"], ["reports", "Reports"]], tabs = h("div", { class: "tabs" }), body = h("div", {});
-  const draw = () => { const m = mods.some((x) => x[0] === pref("mp_mod2", "shift")) ? pref("mp_mod2", "shift") : "shift", pane = h("div", {});
+  const mods = only([["dash", "Dashboard"], ["shift", "Daily shift scheme"], ["safety", "Safety report"], ["reports", "Output"]]), tabs = h("div", { class: "tabs" }), body = h("div", {});
+  const draw = () => { const m = mods.some((x) => x[0] === pref("mp_mod2", "dash")) ? pref("mp_mod2", "dash") : "dash", pane = h("div", {});
     tabs.replaceChildren(...mods.map(([k, l]) => h("button", { class: k === m ? "on" : "", onclick: () => { setPref("mp_mod2", k); draw(); } }, l))); body.replaceChildren(pane);
-    if (m === "reports") reportsPage(pane, "manpower");
+    if (m === "dash") manpowerDash(pane); else if (m === "reports") reportsPage(pane, "manpower");
     else if (m === "safety") pane.append(card(SC("safety_monthly").title, h("p", { class: "muted small" }, "One row per month, entered by the Safety department. LTIFR = LTI × 1,000,000 ÷ man-hours. Feeds the Executive Dashboard."), listView("safety_monthly", { next: true })));
     else pane.append(card(SC("shift_day").title, listView("shift_day", { next: true })), h("p", { class: "muted small" }, "Attendance and rosters will be added here.")); };
   root.append(tabs, body); draw();
@@ -281,11 +285,11 @@ function smdEntry(root, changed) {
 
 /** SMD module: daily entry, daily laytime of the ongoing shipments, and the completed shipments with their final reports */
 export function smd(root) {
-  const mods = [["entry", "Daily entry"], ["laytime", "Daily laytime"], ["done", "Completed"], ["crafts", "Sea crafts"], ["reports", "Reports"]], tabs = h("div", { class: "tabs" }), body = h("div", {});
+  const mods = only([["dash", "Dashboard"], ["entry", "Daily entry"], ["laytime", "Daily laytime"], ["done", "Completed"], ["crafts", "Sea crafts"], ["reports", "Output"]]), tabs = h("div", { class: "tabs" }), body = h("div", {});
   const draw = () => {
-    const m = pref("smd_mod", "entry"), pane = h("div", {});
+    const m = mods.some((x) => x[0] === pref("smd_mod", "entry")) ? pref("smd_mod", "entry") : mods[0][0], pane = h("div", {}); if (dashOnly()) setPref("smd_mod", "dash");
     tabs.replaceChildren(...mods.map(([k, l]) => h("button", { class: k === m ? "on" : "", onclick: () => { setPref("smd_mod", k); draw(); } }, l)));
-    body.replaceChildren(pane); ({ entry: smdEntry, laytime: dailyLaytime, done: completedList, crafts: craftsView, reports: (p) => reportsPage(p, "shipping") }[m] || smdEntry)(pane, draw);
+    body.replaceChildren(pane); ({ dash: shippingDash, entry: smdEntry, laytime: dailyLaytime, done: completedList, crafts: craftsView, reports: (p) => reportsPage(p, "shipping") }[m] || smdEntry)(pane, draw);
   };
   root.append(tabs, body); draw();
 }

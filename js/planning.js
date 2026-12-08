@@ -399,7 +399,7 @@ const PROG = {
 };
 const budgetOk = {};   // program → true/false, asked once per session for superintendents
 async function canBudget(pg) {
-  const r = Auth.role(); if (["admin", "om", "rmm"].includes(r)) return true; if (r !== "superintendent") return false;
+  const r = Auth.role(); if (["admin", "om", "rmm", "gm", "president"].includes(r)) return true; if (r !== "superintendent") return false;
   if (pg in budgetOk) return budgetOk[pg];
   try { budgetOk[pg] = !!(await Auth.rpc("can_budget", { p_program: pg })); } catch { return false; } return budgetOk[pg];
 }

@@ -1,3 +1,4 @@
+import { dashOnly } from "./access.js";
 // Supply Chain page: Fuel (summary with FIFO cost, transactions) and Warehouse (being set up).
 import * as DB from "./db.js";
 import { h, card, btn } from "./ui.js";
@@ -190,7 +191,7 @@ function txns(root) {
 }
 
 export function supplyPage(root) {
-  const MODS = [["fuel", "Fuel"], ["wh", "Warehouse"]], SUB = [["dash", "Dashboard"], ["sum", "Summary"], ["txn", "Transactions"], ["rep", "Reports"]];
+  const top = dashOnly(), MODS = top ? [["fuel", "Fuel"]] : [["fuel", "Fuel"], ["wh", "Warehouse"]], SUB = top ? [["dash", "Dashboard"]] : [["dash", "Dashboard"], ["sum", "Summary"], ["txn", "Transactions"], ["rep", "Output"]];
   const tabs = h("div", { class: "tabs" }), body = h("div", {});
   const draw = () => {
     const m = MODS.some((x) => x[0] === pref("scm_mod", "fuel")) ? pref("scm_mod", "fuel") : "fuel";
@@ -200,7 +201,7 @@ export function supplyPage(root) {
     const s = SUB.some((x) => x[0] === pref("fuel_sub", "dash")) ? pref("fuel_sub", "dash") : "dash";
     const st = h("div", { class: "tabs sub" }, SUB.map(([k, l]) => h("button", { class: k === s ? "on" : "", onclick: () => { setPref("fuel_sub", k); draw(); } }, l)));
     const inner = h("div", {}); pane.append(st, inner);
-    if (s === "dash") dashboard(inner); else if (s === "sum") summary(inner); else if (s === "rep") reportsPage(inner, "supply"); else txns(inner);
+    if (s === "dash") { dashboard(inner); if (top) summary(inner); } else if (s === "sum") summary(inner); else if (s === "rep") reportsPage(inner, "supply"); else txns(inner);
   };
   root.append(tabs, body); draw();
 }

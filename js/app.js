@@ -5,7 +5,7 @@ import * as Sync from "./sync.js";
 import * as V from "./views.js";
 import { h, card, btn, toast, confirmBox } from "./ui.js";
 import { VERSION } from "./config.js";
-import { ROUTE_MODULE, canView } from "./access.js";
+import { ROUTE_MODULE, canView, dashOnly } from "./access.js";
 import { planning } from "./planning.js";
 
 const ROUTES = { home: ["Executive Dashboard", V.home], plan: ["Planning", planning], production: ["Material Movement", V.production], smd: ["Shipping", V.smd], equipment: ["Equipment", V.equipment], scm: ["Supply Chain", V.supply],
@@ -14,7 +14,7 @@ const ROUTES = { home: ["Executive Dashboard", V.home], plan: ["Planning", plann
 const SIDE = [
   ["Overview", [["Executive dashboard", "home", null, "grid"], ["Planning", "plan", null, "target"]]],
   ["Operations", [["Material movement", "production", null, "truck"], ["Equipment", "equipment", null, "gear"]]],
-  ["Shipping", [["Shipments", "smd", ["smd_mod", "entry"], "ship"], ["Daily laytime", "smd", ["smd_mod", "laytime"], "clock"], ["Completed shipments", "smd", ["smd_mod", "done"], "check"], ["Sea crafts", "smd", ["smd_mod", "crafts"], "anchor"], ["Shipping reports", "smd", ["smd_mod", "reports"], "doc"]]],
+  ["Shipping", [["Shipping dashboard", "smd", ["smd_mod", "dash"], "grid"], ["Shipments", "smd", ["smd_mod", "entry"], "ship"], ["Daily laytime", "smd", ["smd_mod", "laytime"], "clock"], ["Completed shipments", "smd", ["smd_mod", "done"], "check"], ["Sea crafts", "smd", ["smd_mod", "crafts"], "anchor"], ["Shipping output", "smd", ["smd_mod", "reports"], "doc"]]],
   ["Supply chain", [["Fuel", "scm", ["scm_mod", "fuel"], "fuel"], ["Warehouse", "scm", ["scm_mod", "wh"], "box"]]],
   ["People", [["Manpower", "manpower", null, "people"]]],
   ["Administration", [["Master data", "master", ["mgroup", "!Users"], "db"], ["User enrollment", "master", ["mgroup", "Users"], "user"], ["System Administration", "more", null, "cog"]]]];
@@ -64,7 +64,8 @@ let redraw = () => {};
 function shell() {
   const main = h("main", { id: "main" }), dot = h("button", { class: "sync", title: "Sync status: open System Administration", onclick: () => go("more") });
   const items = [], nav = h("nav", {});
-  const allowed = (it) => (!ROUTE_MODULE[it[1]] || canView(ROUTE_MODULE[it[1]])) && !(it[2]?.[1] === "Users" && Auth.role() !== "admin");
+  const allowed = (it) => (!ROUTE_MODULE[it[1]] || canView(ROUTE_MODULE[it[1]])) && !(it[2]?.[1] === "Users" && Auth.role() !== "admin")
+    && !(dashOnly() && (["master", "more"].includes(it[1]) || (it[1] === "smd" && it[2][1] !== "dash") || (it[1] === "scm" && it[2][1] !== "fuel")));   // top management: dashboards only
   for (const [g, list0] of SIDE) { const list = list0.filter(allowed); if (!list.length) continue; nav.append(h("div", { class: "grp" }, g));
     for (const it of list) { const b = h("button", { class: "navitem", title: it[0], "data-r": it[1], onclick: () => { if (it[2]) localStorage.setItem("cpcdin_" + it[2][0], it[2][1].startsWith("!") ? (pv(it[2][0], "") === it[2][1].slice(1) || !pv(it[2][0], "") ? "Master data" : pv(it[2][0], "")) : it[2][1]);
       document.body.classList.remove("side-open"); go(it[1]); } }, icon(it[3]), h("span", {}, it[0])); items.push([b, it, g]); nav.append(b); } }
@@ -77,12 +78,13 @@ function shell() {
     yrs.replaceChildren(...yearsAvail().map((y) => h("button", { class: String(y) === cur ? "on" : "", onclick: () => { localStorage.setItem("cpcdin_year", y); drawYears(); dispatchEvent(new CustomEvent("cpc:year", { detail: String(y) })); } }, String(y)))); };
   const drawTheme = () => { thm.replaceChildren(icon(theme() === "dark" ? "sun" : "moon")); thm.title = theme() === "dark" ? "Switch to light" : "Switch to dark"; };
   thm.onclick = () => { setTheme(theme() === "dark" ? "light" : "dark"); drawTheme(); redraw(); };
-  const email = Auth.session()?.user?.email || "", ini = email.slice(0, 2).toUpperCase(), roleL = { admin: "Administrator", om: "Operations Manager", rmm: "Resident Mine Manager", hra_head: "HRA Head", superintendent: "Superintendent", supervisor: "Supervisor", encoder: "Encoder", viewer: "Viewer" }[Auth.role()] || Auth.role() || "";
+  const email = Auth.session()?.user?.email || "", ini = email.slice(0, 2).toUpperCase(), roleL = { admin: "Administrator", om: "Operations Manager", rmm: "Resident Mine Manager", hra_head: "HRA Head", superintendent: "Superintendent", supervisor: "Supervisor", encoder: "Encoder", viewer: "Viewer", gm: "General Manager", president: "President" }[Auth.role()] || Auth.role() || "";
   const who = h("button", { class: "who", title: "Account and sync", onclick: () => go("more") }, h("span", { class: "av" }, ini), h("div", {}, h("b", {}, email.split("@")[0]), h("small", {}, roleL)));
   const crumb = h("div", { class: "crumb" }), title = h("h1", {});
   const head = h("header", { class: "top" }, h("button", { class: "hamb", title: "Menu", onclick: () => document.body.classList.toggle("side-open") }, icon("menu")), h("div", { class: "ttl" }, crumb, title), h("div", { class: "tools" }, yrs, thm, dot), who);
   const draw = () => { main.replaceChildren(); const r = route();
-    if (ROUTE_MODULE[r] && !canView(ROUTE_MODULE[r])) main.append(card("No Access", h("p", { class: "muted" }, "The administrator has not given you access to this module.")));
+    if (dashOnly() && r === "master") main.append(card("No Access", h("p", { class: "muted" }, "This role opens dashboards only.")));
+    else if (ROUTE_MODULE[r] && !canView(ROUTE_MODULE[r])) main.append(card("No Access", h("p", { class: "muted" }, "The administrator has not given you access to this module.")));
     else ROUTES[r][1](main, go, signOut);
     let cur = null; for (const [b, it, g] of items) { const on = !cur && isOnItem(r, it); b.classList.toggle("on", on); if (on) cur = [it, g]; }
     crumb.textContent = cur ? cur[1] : ""; title.textContent = cur ? cur[0][0] : ROUTES[r][0]; document.title = (cur ? cur[0][0] : ROUTES[r][0]) + " \u2013 CPC-DIN"; main.scrollTop = 0; drawYears(); };
